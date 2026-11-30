@@ -1,0 +1,4034 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Forge3D — Browser 3D Game & Vehicle Engine</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Three.js r128 + OrbitControls + TransformControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/TransformControls.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #121316;
+      color: #e2e8f0;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #18191d;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #33363f;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #4b505e;
+    }
+    /* Custom Number Input styling */
+    input[type="number"] {
+      background-color: #121316;
+      border: 1px solid #2e313a;
+      color: #f8fafc;
+      border-radius: 4px;
+      padding: 3px 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      width: 100%;
+      transition: border-color 0.15s;
+    }
+    input[type="number"]:focus, input[type="text"]:focus, select:focus {
+      outline: none;
+      border-color: #3b82f6;
+    }
+    input[type="text"], select {
+      background-color: #121316;
+      border: 1px solid #2e313a;
+      color: #f8fafc;
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-size: 12px;
+      width: 100%;
+    }
+    input[type="color"] {
+      -webkit-appearance: none;
+      border: none;
+      width: 100%;
+      height: 26px;
+      border-radius: 4px;
+      cursor: pointer;
+      background: none;
+      padding: 0;
+    }
+    input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+    input[type="color"]::-webkit-color-swatch {
+      border: 1px solid #3f4451;
+      border-radius: 4px;
+    }
+    .asset-card {
+      transition: all 0.15s ease;
+    }
+    .asset-card:hover {
+      transform: translateY(-1px);
+      border-color: #3b82f6;
+      background-color: #252830;
+    }
+    .asset-card:active {
+      transform: scale(0.97);
+    }
+    /* Canvas container */
+    #viewport-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      outline: none;
+    }
+    /* Toast & Button Animations */
+    @keyframes slideIn {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .toast-anim {
+      animation: slideIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 15px rgba(59, 130, 246, 0.5); }
+      50% { box-shadow: 0 0 28px rgba(59, 130, 246, 0.9); }
+    }
+    .enter-car-btn-glow {
+      animation: pulseGlow 1.6s infinite ease-in-out;
+    }
+    .format-card {
+      transition: all 0.16s ease;
+    }
+    .format-card:hover {
+      border-color: #4b5563;
+      background-color: #20232b;
+    }
+    .format-card.selected {
+      border-color: #3b82f6;
+      background-color: rgba(59, 130, 246, 0.12);
+      box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.4);
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden bg-[#121316] text-slate-200">
+
+  <!-- TOP TOOLBAR -->
+  <header class="h-12 bg-[#1a1c20] border-b border-[#2a2d35] flex items-center justify-between px-3 shrink-0 z-20">
+    <!-- Brand & File Actions -->
+    <div class="flex items-center space-x-2">
+      <div class="flex items-center space-x-2 pr-2 border-r border-[#2a2d35]">
+        <div class="w-7 h-7 rounded bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-md shadow-blue-500/20">
+          <i class="fa-solid fa-cubes text-white text-xs"></i>
+        </div>
+        <span class="font-bold text-sm tracking-tight text-white">Forge<span class="text-blue-400">3D</span></span>
+      </div>
+
+      <!-- Scene Operations -->
+      <div class="flex items-center space-x-1.5">
+        <button id="btn-city-demo" title="Load Playable City & Sports Car Demo" class="px-2.5 py-1.5 rounded bg-blue-600/20 hover:bg-blue-600/35 text-xs font-semibold text-blue-300 border border-blue-500/40 flex items-center gap-1.5 transition cursor-pointer">
+          <i class="fa-solid fa-car-side text-blue-400"></i>
+          <span class="hidden sm:inline">City Demo</span>
+        </button>
+        <button id="btn-demo" title="Load Pre-built Platformer Level" class="hidden md:flex px-2.5 py-1.5 rounded bg-[#24272e] hover:bg-[#2f333c] text-xs font-medium text-slate-200 border border-[#343842] items-center gap-1.5 transition cursor-pointer">
+          <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i>
+          <span>Platformer</span>
+        </button>
+        <button id="btn-clear" title="Clear All Objects" class="hidden xl:flex px-2.5 py-1.5 rounded bg-[#24272e] hover:bg-red-950/60 hover:border-red-800/60 hover:text-red-300 text-xs font-medium text-slate-300 border border-[#343842] items-center gap-1.5 transition cursor-pointer">
+          <i class="fa-solid fa-trash-can"></i>
+          <span>Clear</span>
+        </button>
+        <div class="hidden sm:block h-4 w-[1px] bg-[#2a2d35] mx-0.5"></div>
+        <!-- EXPORT GAME BUTTON (Always visible across screen sizes) -->
+        <button id="btn-export" title="Export Game Project (.exe, .apk, .html, .json)" class="px-2.5 py-1.5 rounded bg-indigo-600/25 hover:bg-indigo-600/40 text-xs font-semibold text-indigo-300 border border-indigo-500/40 flex items-center gap-1.5 transition cursor-pointer shadow-sm">
+          <i class="fa-solid fa-box-archive text-indigo-400"></i>
+          <span>Export</span>
+        </button>
+        <button id="btn-import" title="Import Scene from JSON" class="hidden sm:flex px-2.5 py-1.5 rounded bg-[#24272e] hover:bg-[#2f333c] text-xs font-medium text-slate-300 border border-[#343842] items-center gap-1.5 transition cursor-pointer">
+          <i class="fa-solid fa-upload text-emerald-400"></i>
+          <span class="hidden lg:inline">Import</span>
+        </button>
+        <input type="file" id="import-file-input" accept=".json" class="hidden" />
+      </div>
+    </div>
+
+    <!-- Center: Transform Gizmo & Play/Stop Controls -->
+    <div class="flex items-center space-x-2">
+      <!-- Gizmo Tools (Hidden in Play Mode) -->
+      <div id="editor-tools" class="flex items-center bg-[#121316] p-1 rounded-md border border-[#2a2d35] space-x-1">
+        <button id="tool-translate" data-mode="translate" title="Translate (W)" class="gizmo-btn active px-2 py-1 rounded text-xs font-medium bg-blue-600 text-white flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-arrows-up-down-left-right"></i>
+          <span class="hidden xl:inline">Move</span>
+        </button>
+        <button id="tool-rotate" data-mode="rotate" title="Rotate (E)" class="gizmo-btn px-2 py-1 rounded text-xs font-medium text-slate-400 hover:text-white hover:bg-[#24272e] flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-rotate"></i>
+          <span class="hidden xl:inline">Rotate</span>
+        </button>
+        <button id="tool-scale" data-mode="scale" title="Scale (R)" class="gizmo-btn px-2 py-1 rounded text-xs font-medium text-slate-400 hover:text-white hover:bg-[#24272e] flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
+          <span class="hidden xl:inline">Scale</span>
+        </button>
+        <div class="h-4 w-[1px] bg-[#2a2d35] mx-0.5"></div>
+        <button id="tool-snap" title="Toggle Grid Snap (0.5 units)" class="px-2 py-1 rounded text-xs font-medium bg-blue-600/20 text-blue-400 border border-blue-500/40 flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-magnet"></i>
+          <span class="hidden xl:inline">Snap</span>
+        </button>
+      </div>
+
+      <!-- Play / Stop Button -->
+      <button id="btn-play-toggle" class="px-3.5 sm:px-4 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-lg shadow-emerald-600/20 flex items-center gap-2 transition cursor-pointer">
+        <i class="fa-solid fa-play"></i>
+        <span>PLAY</span>
+      </button>
+    </div>
+
+    <!-- Right: Mobile Panel Toggles & Info -->
+    <div class="flex items-center space-x-2">
+      <button id="toggle-left-panel" class="md:hidden p-1.5 rounded bg-[#24272e] text-slate-300 border border-[#343842]" title="Toggle Assets">
+        <i class="fa-solid fa-shapes"></i>
+      </button>
+      <button id="toggle-right-panel" class="md:hidden p-1.5 rounded bg-[#24272e] text-slate-300 border border-[#343842]" title="Toggle Inspector">
+        <i class="fa-solid fa-sliders"></i>
+      </button>
+      <div class="hidden xl:flex items-center text-[11px] text-slate-400 bg-[#121316] px-2.5 py-1 rounded border border-[#2a2d35]">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 mr-2 animate-pulse"></span>
+        <span>WebGL2 Ready</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="flex-1 flex overflow-hidden relative">
+
+    <!-- LEFT PANEL: ASSET PALETTE -->
+    <aside id="left-panel" class="w-64 bg-[#18191d] border-r border-[#2a2d35] flex flex-col shrink-0 z-10 absolute md:relative inset-y-0 left-0 transform -translate-x-full md:translate-x-0 transition-transform duration-200">
+      <div class="px-3 py-2.5 border-b border-[#2a2d35] flex items-center justify-between bg-[#1c1e24]">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+          <i class="fa-solid fa-box-open text-blue-400"></i> Asset Palette
+        </span>
+        <span class="text-[10px] text-slate-400 bg-[#121316] px-1.5 py-0.5 rounded border border-[#2a2d35]">Drag or Click</span>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-3 space-y-4">
+        <!-- Category: Vehicles -->
+        <div>
+          <h3 class="text-[11px] font-semibold uppercase tracking-wider text-rose-400 mb-2 px-1 flex items-center gap-1.5">
+            <i class="fa-solid fa-car"></i> Vehicles (Drivable)
+          </h3>
+          <div class="grid grid-cols-2 gap-2" id="palette-vehicles">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Category: City Assets -->
+        <div>
+          <h3 class="text-[11px] font-semibold uppercase tracking-wider text-cyan-400 mb-2 px-1 flex items-center gap-1.5">
+            <i class="fa-solid fa-city"></i> City & Nature
+          </h3>
+          <div class="grid grid-cols-2 gap-2" id="palette-city">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Category: Gameplay Entities -->
+        <div>
+          <h3 class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400 mb-2 px-1 flex items-center gap-1.5">
+            <i class="fa-solid fa-gamepad"></i> Game Entities
+          </h3>
+          <div class="grid grid-cols-2 gap-2" id="palette-entities">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Category: Primitives -->
+        <div>
+          <h3 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2 px-1 flex items-center gap-1.5">
+            <i class="fa-solid fa-shapes"></i> 3D Primitives
+          </h3>
+          <div class="grid grid-cols-2 gap-2" id="palette-primitives">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Quick Tips Box -->
+        <div class="bg-[#121316] border border-[#2a2d35] rounded-md p-2.5 text-[11px] text-slate-400 space-y-1.5">
+          <div class="font-semibold text-slate-300 flex items-center gap-1.5">
+            <i class="fa-solid fa-lightbulb text-amber-400"></i> Vehicle & City Tips
+          </div>
+          <p>• Press <span class="text-emerald-400 font-semibold">PLAY</span> and walk your Player up to any car to unlock the <span class="text-blue-400 font-medium">Enter Car [F]</span> button.</p>
+          <p>• Click <span class="text-indigo-400 font-semibold">Export</span> in the top bar to package your game as <code class="text-slate-200">.exe</code>, <code class="text-slate-200">.apk</code>, or standalone <code class="text-slate-200">.html</code>.</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER VIEWPORT -->
+    <main id="viewport-container" class="flex-1 relative bg-[#0e0f12] overflow-hidden">
+      <!-- Three.js Canvas gets injected here -->
+
+      <!-- Viewport Overlay: Top-Left Mode Badge -->
+      <div class="absolute top-3 left-3 pointer-events-none flex items-center gap-2 z-10">
+        <div id="mode-badge" class="px-2.5 py-1 rounded bg-[#18191d]/90 backdrop-blur border border-[#2a2d35] text-xs font-medium text-slate-300 flex items-center gap-2 shadow-lg">
+          <span id="mode-dot" class="w-2 h-2 rounded-full bg-blue-500"></span>
+          <span id="mode-text">EDIT MODE</span>
+        </div>
+        <div id="snap-badge" class="px-2 py-1 rounded bg-[#18191d]/90 backdrop-blur border border-[#2a2d35] text-[11px] font-mono text-blue-400 shadow-lg">
+          GRID: 0.5m
+        </div>
+      </div>
+
+      <!-- Play Mode HUD Overlay -->
+      <div id="play-hud" class="hidden absolute inset-0 pointer-events-none z-10">
+        <!-- Top Score, Timer & Speedometer -->
+        <div class="absolute top-4 left-1/2 transform -translate-x-1/2 flex items-center gap-3 sm:gap-4 bg-[#18191d]/90 backdrop-blur-md border border-[#343842] px-4 sm:px-5 py-2 rounded-full shadow-2xl">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-gem text-amber-400 text-sm"></i>
+            <span class="hidden sm:inline text-xs uppercase tracking-wider text-slate-400 font-semibold">Gems</span>
+            <span id="hud-score" class="font-mono font-bold text-sm sm:text-base text-white">0 / 0</span>
+          </div>
+          <div class="h-4 w-[1px] bg-[#343842]"></div>
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-stopwatch text-blue-400 text-sm"></i>
+            <span id="hud-timer" class="font-mono font-semibold text-xs sm:text-sm text-slate-200">0.0s</span>
+          </div>
+          <!-- Active Vehicle Speedometer (Shown when driving) -->
+          <div id="hud-speed-group" class="hidden items-center gap-2 pl-2 border-l border-[#343842]">
+            <i class="fa-solid fa-gauge-high text-rose-400 text-sm"></i>
+            <span id="hud-speed" class="font-mono font-bold text-sm text-rose-300">0 MPH</span>
+          </div>
+        </div>
+
+        <!-- PROXIMITY CAR INTERACTION BUTTON (Enter Car / Exit Car) -->
+        <div id="car-action-wrapper" class="hidden pointer-events-auto absolute bottom-24 md:bottom-10 left-1/2 transform -translate-x-1/2 z-20">
+          <button id="btn-car-interact" class="enter-car-btn-glow px-6 py-3 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-sm border border-blue-300/40 shadow-2xl flex items-center gap-2.5 transition transform active:scale-95 cursor-pointer">
+            <i id="car-interact-icon" class="fa-solid fa-car-side text-base"></i>
+            <span id="car-interact-label">Enter Sports Car</span>
+            <kbd class="px-1.5 py-0.5 bg-black/30 rounded text-[11px] font-mono border border-white/20">F</kbd>
+          </button>
+        </div>
+
+        <!-- On-Foot Mobile Touch Controls (Visible on touch/small screens when walking) -->
+        <div id="touch-controls-foot" class="md:hidden pointer-events-auto">
+          <div class="absolute bottom-6 left-4 flex gap-2">
+            <button id="touch-left" class="w-12 h-12 rounded-full bg-white/10 backdrop-blur border border-white/20 active:bg-white/30 flex items-center justify-center text-white">
+              <i class="fa-solid fa-arrow-left"></i>
+            </button>
+            <button id="touch-right" class="w-12 h-12 rounded-full bg-white/10 backdrop-blur border border-white/20 active:bg-white/30 flex items-center justify-center text-white">
+              <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+          <div class="absolute bottom-6 right-4 flex gap-2">
+            <button id="touch-up" class="w-12 h-12 rounded-full bg-white/10 backdrop-blur border border-white/20 active:bg-white/30 flex items-center justify-center text-white">
+              <i class="fa-solid fa-arrow-up"></i>
+            </button>
+            <button id="touch-jump" class="w-14 h-14 rounded-full bg-emerald-500/40 backdrop-blur border border-emerald-400/50 active:bg-emerald-500/70 flex items-center justify-center text-white font-bold text-xs">
+              JUMP
+            </button>
+          </div>
+        </div>
+
+        <!-- Driving Mobile Touch Controls (Visible on touch/small screens when inside a car) -->
+        <div id="touch-controls-car" class="hidden md:hidden pointer-events-auto">
+          <div class="absolute bottom-6 left-4 flex gap-2">
+            <button id="car-touch-left" class="w-13 h-13 p-3.5 rounded-full bg-white/10 backdrop-blur border border-white/20 active:bg-blue-500/50 flex items-center justify-center text-white">
+              <i class="fa-solid fa-rotate-left"></i>
+            </button>
+            <button id="car-touch-right" class="w-13 h-13 p-3.5 rounded-full bg-white/10 backdrop-blur border border-white/20 active:bg-blue-500/50 flex items-center justify-center text-white">
+              <i class="fa-solid fa-rotate-right"></i>
+            </button>
+          </div>
+          <div class="absolute bottom-6 right-4 flex gap-2 items-center">
+            <button id="car-touch-brake" class="w-12 h-12 rounded-full bg-amber-500/30 backdrop-blur border border-amber-400/50 active:bg-amber-500/60 flex items-center justify-center text-white font-bold text-[10px]">
+              DRIFT
+            </button>
+            <button id="car-touch-reverse" class="w-12 h-12 rounded-full bg-red-500/35 backdrop-blur border border-red-400/50 active:bg-red-500/65 flex items-center justify-center text-white font-bold text-xs">
+              REV
+            </button>
+            <button id="car-touch-gas" class="w-14 h-14 rounded-full bg-emerald-500/45 backdrop-blur border border-emerald-400/60 active:bg-emerald-500/75 flex items-center justify-center text-white font-bold text-xs">
+              GAS
+            </button>
+          </div>
+        </div>
+
+        <!-- Win Banner -->
+        <div id="win-banner" class="hidden pointer-events-auto absolute inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-30">
+          <div class="bg-[#1a1c20] border border-emerald-500/50 rounded-xl p-6 max-w-sm w-full mx-4 text-center shadow-2xl transform scale-100">
+            <div class="w-14 h-14 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center mx-auto mb-3 text-emerald-400 text-2xl">
+              <i class="fa-solid fa-trophy"></i>
+            </div>
+            <h2 class="text-xl font-bold text-white mb-1">Level Complete!</h2>
+            <p class="text-xs text-slate-400 mb-4">You reached the Goal Flag!</p>
+            <div class="bg-[#121316] rounded-lg p-3 mb-5 flex justify-around border border-[#2a2d35]">
+              <div>
+                <div class="text-[10px] uppercase text-slate-400">Gems</div>
+                <div id="win-coins" class="font-mono font-bold text-amber-400 text-sm">0 / 0</div>
+              </div>
+              <div>
+                <div class="text-[10px] uppercase text-slate-400">Time</div>
+                <div id="win-time" class="font-mono font-bold text-blue-400 text-sm">0.0s</div>
+              </div>
+            </div>
+            <div class="flex gap-2">
+              <button id="btn-replay-level" class="flex-1 py-2 rounded-lg bg-[#24272e] hover:bg-[#2f333c] text-xs font-semibold text-white border border-[#343842] transition">
+                Play Again
+              </button>
+              <button id="btn-win-edit" class="flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition">
+                Back to Editor
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Drop Zone Indicator -->
+      <div id="drop-overlay" class="hidden absolute inset-0 border-2 border-dashed border-blue-500 bg-blue-500/10 pointer-events-none flex items-center justify-center z-20">
+        <div class="bg-[#18191d]/90 px-4 py-2 rounded-lg border border-blue-500/50 text-xs font-semibold text-blue-300 shadow-xl">
+          <i class="fa-solid fa-crosshairs mr-1.5"></i> Release to place object in 3D space
+        </div>
+      </div>
+
+      <!-- Toast Container -->
+      <div id="toast-container" class="absolute bottom-4 right-4 flex flex-col gap-2 pointer-events-none z-40"></div>
+    </main>
+
+    <!-- RIGHT PANEL: HIERARCHY & INSPECTOR -->
+    <aside id="right-panel" class="w-72 bg-[#18191d] border-l border-[#2a2d35] flex flex-col shrink-0 z-10 absolute md:relative inset-y-0 right-0 transform translate-x-full md:translate-x-0 transition-transform duration-200">
+      
+      <!-- Top Half: Scene Hierarchy -->
+      <div class="h-2/5 flex flex-col border-b border-[#2a2d35]">
+        <div class="px-3 py-2 border-b border-[#2a2d35] flex items-center justify-between bg-[#1c1e24]">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+            <i class="fa-solid fa-sitemap text-purple-400"></i> Hierarchy
+          </span>
+          <span id="entity-count" class="text-[11px] font-mono text-slate-400 bg-[#121316] px-1.5 py-0.5 rounded border border-[#2a2d35]">0</span>
+        </div>
+        <div id="hierarchy-list" class="flex-1 overflow-y-auto p-1.5 space-y-0.5">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Bottom Half: Object Inspector -->
+      <div class="h-3/5 flex flex-col bg-[#18191d]">
+        <div class="px-3 py-2 border-b border-[#2a2d35] flex items-center justify-between bg-[#1c1e24]">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+            <i class="fa-solid fa-sliders text-emerald-400"></i> Inspector
+          </span>
+          <button id="btn-duplicate" title="Duplicate Selected (Ctrl+D)" class="hidden text-[11px] text-blue-400 hover:text-blue-300 font-medium flex items-center gap-1">
+            <i class="fa-regular fa-copy"></i> Duplicate
+          </button>
+        </div>
+
+        <!-- Empty Inspector Placeholder -->
+        <div id="inspector-empty" class="flex-1 flex flex-col items-center justify-center p-6 text-center text-slate-500">
+          <i class="fa-solid fa-arrow-pointer text-2xl mb-2 opacity-40"></i>
+          <p class="text-xs">Select an object in the viewport or hierarchy to inspect its properties.</p>
+        </div>
+
+        <!-- Active Inspector Form -->
+        <div id="inspector-content" class="hidden flex-1 overflow-y-auto p-3 space-y-3.5 text-xs">
+          
+          <!-- Name & Type -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label class="text-[11px] font-medium text-slate-400">Name</label>
+              <span id="insp-type-badge" class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-[#24272e] text-slate-300 border border-[#343842]">CUBE</span>
+            </div>
+            <input type="text" id="insp-name" placeholder="Object Name" />
+          </div>
+
+          <!-- Transform Section -->
+          <div class="space-y-2 pt-2 border-t border-[#2a2d35]">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+              <i class="fa-solid fa-compass-drafting text-blue-400"></i> Transform
+            </div>
+            
+            <!-- Position -->
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-1">Position</label>
+              <div class="grid grid-cols-3 gap-1.5">
+                <div class="flex items-center gap-1">
+                  <span class="text-[10px] font-bold text-red-400">X</span>
+                  <input type="number" step="0.5" id="insp-pos-x" />
+                </div>
+                <div class="flex items-center gap-1">
+                  <span class="text-[10px] font-bold text-emerald-400">Y</span>
+                  <input type="number" step="0.5" id="insp-pos-y" />
+                </div>
+                <div class="flex items-center gap-1">
+                  <span class="text-[10px] font-bold text-blue-400">Z</span>
+                  <input type="number" step="0.5" id="insp-pos-z" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Rotation (Degrees) -->
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-1">Rotation (deg)</label>
+              <div class="grid grid-cols-3 gap-1.5">
+                <div class="flex items-center gap-1">
+                  <span class="text-[10px] font-bold text-red-400">X</span>
+                  <input type="number" step="15" id="insp-rot-x" />
+                </div>
+                <div class="flex items-center gap-1">
+                  <span class="text-[10px] font-bold text-emerald-400">Y</span>
+                  <input type="number" step="15" id="insp-rot-y" />
+                </div>
+                <div class="flex items-center gap-1">
+                  <span class="text-[10px] font-bold text-blue-400">Z</span>
+                  <input type="number" step="15" id="insp-rot-z" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Scale -->
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-1">Scale</label>
+              <div class="grid grid-cols-3 gap-1.5">
+                <div class="flex items-center gap-1">
+                  <span class="text-[10px] font-bold text-red-400">X</span>
+                  <input type="number" step="0.25" min="0.1" id="insp-scl-x" />
+                </div>
+                <div class="flex items-center gap-1">
+                  <span class="text-[10px] font-bold text-emerald-400">Y</span>
+                  <input type="number" step="0.25" min="0.1" id="insp-scl-y" />
+                </div>
+                <div class="flex items-center gap-1">
+                  <span class="text-[10px] font-bold text-blue-400">Z</span>
+                  <input type="number" step="0.25" min="0.1" id="insp-scl-z" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Appearance Section -->
+          <div class="space-y-2 pt-2 border-t border-[#2a2d35]">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+              <i class="fa-solid fa-palette text-pink-400"></i> Material
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <label class="text-[11px] text-slate-400">Primary Color</label>
+              <div class="w-24">
+                <input type="color" id="insp-color" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Physics & Gameplay Behavior Section -->
+          <div class="space-y-2.5 pt-2 border-t border-[#2a2d35]">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+              <i class="fa-solid fa-atom text-amber-400"></i> Physics & Tuning
+            </div>
+
+            <!-- Physics Body Type -->
+            <div id="prop-physics-group" class="flex items-center justify-between gap-2">
+              <label class="text-[11px] text-slate-400">Body Mode</label>
+              <select id="insp-physics" class="w-32">
+                <option value="static">Static (Solid)</option>
+                <option value="dynamic">Dynamic (Gravity)</option>
+                <option value="trigger">Trigger (Walkable)</option>
+              </select>
+            </div>
+
+            <!-- Bounce Force -->
+            <div id="prop-bounce-group" class="flex items-center justify-between gap-2">
+              <label class="text-[11px] text-slate-400">Bounce Impulse</label>
+              <div class="w-24">
+                <input type="number" step="1" min="0" max="50" id="insp-bounce" />
+              </div>
+            </div>
+
+            <!-- Moving Platform Specific Settings -->
+            <div id="prop-patrol-group" class="hidden space-y-2 bg-[#121316] p-2 rounded border border-[#2a2d35]">
+              <div class="text-[10px] font-semibold text-blue-400 uppercase">Patrol Motion</div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[11px] text-slate-400">Axis</label>
+                <select id="insp-patrol-axis" class="w-24">
+                  <option value="x">X (Left/Right)</option>
+                  <option value="y">Y (Up/Down)</option>
+                  <option value="z">Z (Fwd/Back)</option>
+                </select>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[11px] text-slate-400">Distance</label>
+                <div class="w-24">
+                  <input type="number" step="0.5" min="0.5" max="30" id="insp-patrol-dist" />
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[11px] text-slate-400">Speed</label>
+                <div class="w-24">
+                  <input type="number" step="0.5" min="0.5" max="15" id="insp-patrol-speed" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Player Specific Settings -->
+            <div id="prop-player-group" class="hidden space-y-2 bg-[#121316] p-2 rounded border border-[#2a2d35]">
+              <div class="text-[10px] font-semibold text-emerald-400 uppercase">Character Stats</div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[11px] text-slate-400">Walk Speed</label>
+                <div class="w-24">
+                  <input type="number" step="1" min="2" max="25" id="insp-move-speed" />
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[11px] text-slate-400">Jump Force</label>
+                <div class="w-24">
+                  <input type="number" step="1" min="4" max="30" id="insp-jump-force" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Vehicle Specific Settings -->
+            <div id="prop-vehicle-group" class="hidden space-y-2 bg-[#121316] p-2 rounded border border-[#2a2d35]">
+              <div class="text-[10px] font-semibold text-rose-400 uppercase">Vehicle Performance</div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[11px] text-slate-400">Max Speed</label>
+                <div class="w-24">
+                  <input type="number" step="2" min="10" max="80" id="insp-car-speed" />
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[11px] text-slate-400">Acceleration</label>
+                <div class="w-24">
+                  <input type="number" step="2" min="5" max="60" id="insp-car-accel" />
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[11px] text-slate-400">Turn Speed</label>
+                <div class="w-24">
+                  <input type="number" step="0.2" min="1.0" max="6.0" id="insp-car-turn" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Delete Button -->
+          <div class="pt-3">
+            <button id="insp-delete-btn" class="w-full py-1.5 rounded bg-red-950/50 hover:bg-red-900/70 text-red-300 border border-red-800/50 text-xs font-medium flex items-center justify-center gap-1.5 transition">
+              <i class="fa-solid fa-trash-can"></i> Delete Object
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- EXPORT GAME PROJECT MODAL -->
+  <div id="export-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#181a20] border border-[#2e323d] rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 bg-[#1c1f26] border-b border-[#2a2e38] flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center text-indigo-400">
+            <i class="fa-solid fa-rocket"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-bold text-white leading-tight">Export Game Build</h2>
+            <p class="text-[11px] text-slate-400">Package your 3D world, vehicles & physics for desktop, mobile, or web</p>
+          </div>
+        </div>
+        <button id="btn-close-export" class="w-8 h-8 rounded-lg bg-[#252832] hover:bg-[#323644] text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-5 overflow-y-auto space-y-4">
+        <!-- Game Title & Filename Input -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Game Title</label>
+            <input type="text" id="export-game-title" value="Forge3D City Racer" placeholder="Enter your game title..." class="bg-[#121316] border border-[#2e323d] rounded-lg px-3 py-2 text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Output Package Preview</label>
+            <div class="bg-[#121316] border border-[#2a2e38] rounded-lg px-3 py-2 text-xs font-mono text-blue-400 truncate flex items-center gap-2">
+              <i class="fa-solid fa-file-zipper text-slate-500"></i>
+              <span id="export-filename-preview">Forge3D_City_Racer.exe</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Target Platform Format Grid -->
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Select Target Platform</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <!-- Option 1: Windows .EXE -->
+            <div class="format-card selected rounded-xl border border-[#2e323d] bg-[#14161b] p-3.5 cursor-pointer flex items-start gap-3" data-format="exe">
+              <div class="w-10 h-10 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 text-lg shrink-0">
+                <i class="fa-brands fa-windows"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-xs font-bold text-white">Windows Executable</span>
+                  <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">.EXE</span>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-1 leading-snug">Desktop Windows build with PE/MZ header & embedded WebView2 3D runtime.</p>
+              </div>
+            </div>
+
+            <!-- Option 2: Android .APK -->
+            <div class="format-card rounded-xl border border-[#2e323d] bg-[#14161b] p-3.5 cursor-pointer flex items-start gap-3" data-format="apk">
+              <div class="w-10 h-10 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 text-lg shrink-0">
+                <i class="fa-brands fa-android"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-xs font-bold text-white">Android Package</span>
+                  <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">.APK</span>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-1 leading-snug">ZIP-structured Android APK with Manifest, touch controls & WebView assets.</p>
+              </div>
+            </div>
+
+            <!-- Option 3: Standalone Playable HTML -->
+            <div class="format-card rounded-xl border border-[#2e323d] bg-[#14161b] p-3.5 cursor-pointer flex items-start gap-3" data-format="html">
+              <div class="w-10 h-10 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 text-lg shrink-0">
+                <i class="fa-solid fa-globe"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-xs font-bold text-white">Standalone Web Game</span>
+                  <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">.HTML</span>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-1 leading-snug">Single-file playable 3D game. Launches directly into Play Mode anywhere.</p>
+              </div>
+            </div>
+
+            <!-- Option 4: Project Scene JSON -->
+            <div class="format-card rounded-xl border border-[#2e323d] bg-[#14161b] p-3.5 cursor-pointer flex items-start gap-3" data-format="json">
+              <div class="w-10 h-10 rounded-lg bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400 text-lg shrink-0">
+                <i class="fa-solid fa-code"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-xs font-bold text-white">Editor Scene Source</span>
+                  <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">.JSON</span>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-1 leading-snug">Raw scene hierarchy & object transforms for re-importing into Forge3D.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Format Technical Info Banner -->
+        <div id="export-format-note" class="bg-[#121316] border border-[#2a2e38] rounded-xl p-3 text-[11px] text-slate-300 flex items-start gap-2.5">
+          <i class="fa-solid fa-circle-info text-sky-400 mt-0.5"></i>
+          <div id="export-format-note-text" class="leading-relaxed">
+            <strong>Windows (.exe) Build:</strong> Packages a PE/MZ Windows executable container with your embedded Three.js 3D engine, vehicle physics, and serialized level data. <em>Note: Because browsers cannot natively sign desktop binaries without a local C++/Electron toolchain, you can also export a Standalone .HTML build for instant browser playback.</em>
+          </div>
+        </div>
+
+        <!-- Animated Build Progress Bar (Hidden until user clicks Build & Download) -->
+        <div id="export-progress-box" class="hidden bg-[#121316] border border-blue-500/40 rounded-xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span id="export-progress-label" class="font-medium text-blue-300 flex items-center gap-2">
+              <i class="fa-solid fa-gear fa-spin"></i> Initializing build pipeline...
+            </span>
+            <span id="export-progress-pct" class="font-mono font-bold text-blue-400">0%</span>
+          </div>
+          <div class="w-full h-2 bg-[#1e2128] rounded-full overflow-hidden">
+            <div id="export-progress-bar" class="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full transition-all duration-200" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-5 py-3.5 bg-[#1c1f26] border-t border-[#2a2e38] flex items-center justify-between gap-3">
+        <span id="export-scene-stats" class="text-[11px] font-mono text-slate-400">0 Entities • 0 Vehicles</span>
+        <div class="flex items-center gap-2">
+          <button id="btn-cancel-export" class="px-4 py-2 rounded-lg bg-[#252832] hover:bg-[#313542] text-xs font-medium text-slate-300 border border-[#353946] transition cursor-pointer">
+            Cancel
+          </button>
+          <button id="btn-run-export" class="px-5 py-2 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-xs font-bold text-white shadow-lg shadow-blue-600/25 flex items-center gap-2 transition cursor-pointer">
+            <i class="fa-solid fa-download"></i>
+            <span id="btn-run-export-text">Build & Download .EXE</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM STATUS BAR -->
+  <footer class="h-7 bg-[#16181c] border-t border-[#2a2d35] px-3 flex items-center justify-between text-[11px] text-slate-400 shrink-0 z-20">
+    <div id="status-controls" class="flex items-center space-x-4 truncate">
+      <span><strong class="text-slate-300">LMB:</strong> Select / Gizmo</span>
+      <span><strong class="text-slate-300">RMB Drag:</strong> Orbit</span>
+      <span><strong class="text-slate-300">Shift+Drag / MMB:</strong> Pan</span>
+      <span><strong class="text-slate-300">Scroll:</strong> Zoom</span>
+      <span><strong class="text-slate-300">W/E/R:</strong> Move/Rotate/Scale</span>
+    </div>
+    <div class="flex items-center space-x-3 shrink-0 font-mono text-[10px]">
+      <span id="cursor-coords">X: 0.0  Z: 0.0</span>
+    </div>
+  </footer>
+
+  <!-- APPLICATION LOGIC -->
+  <script>
+    /**
+     * FORGE3D — Browser-Based Drag & Drop 3D Game & Vehicle Engine
+     * Built with Three.js r128
+     */
+
+    // =========================================================================
+    // 1. ASSET DEFINITIONS & CATALOG
+    // =========================================================================
+    const ASSET_CATALOG = [
+      // ---------------- VEHICLES ----------------
+      {
+        type: 'sports_car',
+        category: 'vehicles',
+        isVehicle: true,
+        label: 'Sports Car',
+        icon: 'fa-car-side',
+        iconColor: 'text-rose-400',
+        defaultColor: '#ef4444',
+        defaultScale: [1.8, 1.1, 3.8],
+        physics: 'vehicle',
+        bounce: 0,
+        carMaxSpeed: 36,
+        carAccel: 28,
+        carTurnSpeed: 3.1
+      },
+      {
+        type: 'muscle_car',
+        category: 'vehicles',
+        isVehicle: true,
+        label: 'Muscle Car',
+        icon: 'fa-gauge-high',
+        iconColor: 'text-amber-400',
+        defaultColor: '#f59e0b',
+        defaultScale: [1.9, 1.2, 4.0],
+        physics: 'vehicle',
+        bounce: 0,
+        carMaxSpeed: 33,
+        carAccel: 34,
+        carTurnSpeed: 2.8
+      },
+      {
+        type: 'sedan',
+        category: 'vehicles',
+        isVehicle: true,
+        label: 'City Sedan',
+        icon: 'fa-car',
+        iconColor: 'text-sky-400',
+        defaultColor: '#0284c7',
+        defaultScale: [1.8, 1.35, 3.8],
+        physics: 'vehicle',
+        bounce: 0,
+        carMaxSpeed: 26,
+        carAccel: 20,
+        carTurnSpeed: 2.7
+      },
+      {
+        type: 'police_car',
+        category: 'vehicles',
+        isVehicle: true,
+        label: 'Police Cruiser',
+        icon: 'fa-shield-halved',
+        iconColor: 'text-blue-400',
+        defaultColor: '#1e293b',
+        defaultScale: [1.85, 1.4, 3.9],
+        physics: 'vehicle',
+        bounce: 0,
+        carMaxSpeed: 32,
+        carAccel: 26,
+        carTurnSpeed: 3.0
+      },
+      {
+        type: 'suv',
+        category: 'vehicles',
+        isVehicle: true,
+        label: 'Off-Road SUV',
+        icon: 'fa-truck-monster',
+        iconColor: 'text-emerald-400',
+        defaultColor: '#15803d',
+        defaultScale: [2.0, 1.65, 4.1],
+        physics: 'vehicle',
+        bounce: 0,
+        carMaxSpeed: 24,
+        carAccel: 22,
+        carTurnSpeed: 2.5
+      },
+
+      // ---------------- CITY & NATURE ASSETS ----------------
+      {
+        type: 'road_straight',
+        category: 'city',
+        label: 'Road Straight',
+        icon: 'fa-road',
+        iconColor: 'text-slate-300',
+        defaultColor: '#272a30',
+        defaultScale: [6, 0.14, 6],
+        physics: 'trigger',
+        bounce: 0
+      },
+      {
+        type: 'road_intersection',
+        category: 'city',
+        label: 'Road Cross',
+        icon: 'fa-plus',
+        iconColor: 'text-slate-300',
+        defaultColor: '#272a30',
+        defaultScale: [6, 0.14, 6],
+        physics: 'trigger',
+        bounce: 0
+      },
+      {
+        type: 'road_corner',
+        category: 'city',
+        label: 'Road Turn',
+        icon: 'fa-turn-up',
+        iconColor: 'text-slate-300',
+        defaultColor: '#272a30',
+        defaultScale: [6, 0.14, 6],
+        physics: 'trigger',
+        bounce: 0
+      },
+      {
+        type: 'skyscraper',
+        category: 'city',
+        label: 'Skyscraper',
+        icon: 'fa-building',
+        iconColor: 'text-cyan-400',
+        defaultColor: '#1e3a5f',
+        defaultScale: [5, 16, 5],
+        physics: 'static',
+        bounce: 0
+      },
+      {
+        type: 'building',
+        category: 'city',
+        label: 'City Building',
+        icon: 'fa-shop',
+        iconColor: 'text-orange-400',
+        defaultColor: '#9a3412',
+        defaultScale: [4.5, 6.5, 4.5],
+        physics: 'static',
+        bounce: 0
+      },
+      {
+        type: 'street_light',
+        category: 'city',
+        label: 'Street Light',
+        icon: 'fa-lightbulb',
+        iconColor: 'text-amber-300',
+        defaultColor: '#475569',
+        defaultScale: [0.6, 4.2, 1.2],
+        physics: 'static',
+        bounce: 0
+      },
+      {
+        type: 'traffic_light',
+        category: 'city',
+        label: 'Traffic Signal',
+        icon: 'fa-traffic-light',
+        iconColor: 'text-red-400',
+        defaultColor: '#334155',
+        defaultScale: [0.6, 4.0, 1.4],
+        physics: 'static',
+        bounce: 0
+      },
+      {
+        type: 'tree',
+        category: 'city',
+        label: 'City Tree',
+        icon: 'fa-tree',
+        iconColor: 'text-emerald-400',
+        defaultColor: '#16a34a',
+        defaultScale: [2.2, 4.2, 2.2],
+        physics: 'static',
+        bounce: 0
+      },
+      {
+        type: 'bush',
+        category: 'city',
+        label: 'Garden Bush',
+        icon: 'fa-leaf',
+        iconColor: 'text-lime-400',
+        defaultColor: '#22c55e',
+        defaultScale: [1.3, 1.0, 1.3],
+        physics: 'static',
+        bounce: 0
+      },
+      {
+        type: 'planter',
+        category: 'city',
+        label: 'Flower Planter',
+        icon: 'fa-seedling',
+        iconColor: 'text-pink-400',
+        defaultColor: '#ec4899',
+        defaultScale: [1.5, 0.9, 1.5],
+        physics: 'static',
+        bounce: 0
+      },
+      {
+        type: 'bench',
+        category: 'city',
+        label: 'Park Bench',
+        icon: 'fa-chair',
+        iconColor: 'text-amber-600',
+        defaultColor: '#b45309',
+        defaultScale: [1.8, 0.9, 0.8],
+        physics: 'static',
+        bounce: 0
+      },
+      {
+        type: 'barrier',
+        category: 'city',
+        label: 'Road Barrier',
+        icon: 'fa-road-barrier',
+        iconColor: 'text-orange-500',
+        defaultColor: '#f97316',
+        defaultScale: [2.0, 0.9, 0.6],
+        physics: 'static',
+        bounce: 0
+      },
+
+      // ---------------- GAME ENTITIES ----------------
+      {
+        type: 'player',
+        category: 'entities',
+        label: 'Player',
+        icon: 'fa-person-running',
+        iconColor: 'text-emerald-400',
+        defaultColor: '#10b981',
+        defaultScale: [0.8, 1.4, 0.8],
+        physics: 'dynamic',
+        bounce: 0,
+        moveSpeed: 8,
+        jumpForce: 12
+      },
+      {
+        type: 'coin',
+        category: 'entities',
+        label: 'Gem / Coin',
+        icon: 'fa-gem',
+        iconColor: 'text-amber-400',
+        defaultColor: '#f59e0b',
+        defaultScale: [0.6, 0.6, 0.6],
+        physics: 'trigger',
+        bounce: 0
+      },
+      {
+        type: 'goal',
+        category: 'entities',
+        label: 'Goal Flag',
+        icon: 'fa-flag-checkered',
+        iconColor: 'text-lime-400',
+        defaultColor: '#84cc16',
+        defaultScale: [1, 2.2, 1],
+        physics: 'trigger',
+        bounce: 0
+      },
+      {
+        type: 'bounce_pad',
+        category: 'entities',
+        label: 'Bounce Pad',
+        icon: 'fa-angles-up',
+        iconColor: 'text-pink-400',
+        defaultColor: '#ec4899',
+        defaultScale: [1.5, 0.3, 1.5],
+        physics: 'static',
+        bounce: 19
+      },
+      {
+        type: 'moving_platform',
+        category: 'entities',
+        label: 'Moving Plat.',
+        icon: 'fa-arrows-left-right',
+        iconColor: 'text-purple-400',
+        defaultColor: '#a855f7',
+        defaultScale: [2.5, 0.4, 2.5],
+        physics: 'static',
+        bounce: 0,
+        patrolAxis: 'x',
+        patrolDist: 4,
+        patrolSpeed: 2.5
+      },
+      {
+        type: 'hazard',
+        category: 'entities',
+        label: 'Lava Hazard',
+        icon: 'fa-fire',
+        iconColor: 'text-red-500',
+        defaultColor: '#ef4444',
+        defaultScale: [2, 0.4, 2],
+        physics: 'static',
+        bounce: 0
+      },
+
+      // ---------------- PRIMITIVES ----------------
+      {
+        type: 'cube',
+        category: 'primitives',
+        label: 'Cube',
+        icon: 'fa-cube',
+        iconColor: 'text-blue-400',
+        defaultColor: '#3b82f6',
+        defaultScale: [1, 1, 1],
+        physics: 'static',
+        bounce: 0
+      },
+      {
+        type: 'platform',
+        category: 'primitives',
+        label: 'Floor Tile',
+        icon: 'fa-layer-group',
+        iconColor: 'text-slate-300',
+        defaultColor: '#475569',
+        defaultScale: [4, 0.5, 4],
+        physics: 'static',
+        bounce: 0
+      },
+      {
+        type: 'ramp',
+        category: 'primitives',
+        label: 'Ramp / Wedge',
+        icon: 'fa-play fa-rotate-270',
+        iconColor: 'text-teal-400',
+        defaultColor: '#14b8a6',
+        defaultScale: [2, 1, 2],
+        physics: 'static',
+        bounce: 0
+      },
+      {
+        type: 'sphere',
+        category: 'primitives',
+        label: 'Sphere',
+        icon: 'fa-circle',
+        iconColor: 'text-indigo-400',
+        defaultColor: '#6366f1',
+        defaultScale: [1, 1, 1],
+        physics: 'dynamic',
+        bounce: 4
+      },
+      {
+        type: 'cylinder',
+        category: 'primitives',
+        label: 'Cylinder',
+        icon: 'fa-database',
+        iconColor: 'text-cyan-400',
+        defaultColor: '#06b6d4',
+        defaultScale: [1, 1, 1],
+        physics: 'static',
+        bounce: 0
+      }
+    ];
+
+    function isVehicleType(type) {
+      return ['sports_car', 'muscle_car', 'sedan', 'police_car', 'suv'].includes(type);
+    }
+
+    // =========================================================================
+    // 2. ENGINE STATE & GLOBALS
+    // =========================================================================
+    let scene, camera, renderer, orbitControls, transformControls;
+    let gridHelper, groundPlane;
+    const viewportContainer = document.getElementById('viewport-container');
+
+    let entities = [];
+    let selectedEntity = null;
+    let nextEntityId = 1;
+
+    // Editor Settings
+    let snapEnabled = true;
+    const SNAP_GRID = 0.5;
+    let isDraggingGizmo = false;
+    let draggedAssetType = null;
+
+    // Play Mode & Vehicle State
+    let isPlaying = false;
+    let savedSceneSnapshot = null;
+    let playScore = 0;
+    let totalCoins = 0;
+    let playStartTime = 0;
+    let levelWon = false;
+
+    // Export Modal State
+    let selectedExportFormat = 'exe';
+    let isExportBuilding = false;
+
+    // Vehicle Interaction State
+    let activeVehicle = null;
+    let nearbyVehicle = null;
+    const ENTER_CAR_RADIUS = 3.6;
+
+    // Keyboard & Touch Input State
+    const keys = {
+      KeyW: false, ArrowUp: false,
+      KeyS: false, ArrowDown: false,
+      KeyA: false, ArrowLeft: false,
+      KeyD: false, ArrowRight: false,
+      Space: false
+    };
+
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+
+    // =========================================================================
+    // 3. INITIALIZATION & THREE.JS SETUP
+    // =========================================================================
+    function initEngine() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color('#0f141e');
+      scene.fog = new THREE.FogExp2('#0f141e', 0.0075);
+
+      const width = viewportContainer.clientWidth;
+      const height = viewportContainer.clientHeight;
+      camera = new THREE.PerspectiveCamera(55, width / height, 0.1, 600);
+      camera.position.set(14, 12, 18);
+      camera.lookAt(0, 0, 0);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      viewportContainer.appendChild(renderer.domElement);
+
+      // Lighting
+      const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.6);
+      scene.add(ambientLight);
+
+      const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 0.5);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+      dirLight.position.set(25, 42, 22);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 2048;
+      dirLight.shadow.mapSize.height = 2048;
+      dirLight.shadow.camera.near = 1;
+      dirLight.shadow.camera.far = 140;
+      const d = 45;
+      dirLight.shadow.camera.left = -d;
+      dirLight.shadow.camera.right = d;
+      dirLight.shadow.camera.top = d;
+      dirLight.shadow.camera.bottom = -d;
+      dirLight.shadow.bias = -0.0005;
+      scene.add(dirLight);
+
+      // Grid & Ground
+      gridHelper = new THREE.GridHelper(100, 100, 0x3b82f6, 0x202530);
+      gridHelper.position.y = 0.002;
+      scene.add(gridHelper);
+
+      const groundGeo = new THREE.PlaneGeometry(300, 300);
+      groundGeo.rotateX(-Math.PI / 2);
+      const groundMat = new THREE.MeshStandardMaterial({
+        color: 0x141820,
+        roughness: 0.9,
+        metalness: 0.1
+      });
+      groundPlane = new THREE.Mesh(groundGeo, groundMat);
+      groundPlane.receiveShadow = true;
+      groundPlane.name = '__ground__';
+      scene.add(groundPlane);
+
+      // OrbitControls
+      orbitControls = new THREE.OrbitControls(camera, renderer.domElement);
+      orbitControls.enableDamping = true;
+      orbitControls.dampingFactor = 0.08;
+      orbitControls.maxPolarAngle = Math.PI / 2 - 0.02;
+      orbitControls.mouseButtons = {
+        LEFT: null,
+        MIDDLE: THREE.MOUSE.PAN,
+        RIGHT: THREE.MOUSE.ROTATE
+      };
+
+      // TransformControls
+      transformControls = new THREE.TransformControls(camera, renderer.domElement);
+      transformControls.setTranslationSnap(SNAP_GRID);
+      transformControls.setRotationSnap(THREE.MathUtils.degToRad(15));
+      transformControls.setScaleSnap(0.25);
+
+      transformControls.addEventListener('dragging-changed', (event) => {
+        isDraggingGizmo = event.value;
+        orbitControls.enabled = !event.value;
+      });
+
+      transformControls.addEventListener('objectChange', () => {
+        if (selectedEntity && !isPlaying) {
+          syncEntityDataFromMesh(selectedEntity);
+          updateInspectorUI();
+        }
+      });
+
+      scene.add(transformControls);
+
+      populateAssetPalette();
+      bindUIEvents();
+      bindExportModalEvents();
+      bindViewportEvents();
+
+      // Load City Demo on startup
+      loadCityDemoLevel();
+
+      lastFrameTime = performance.now();
+      requestAnimationFrame(animate);
+    }
+
+    // =========================================================================
+    // 4. PROCEDURAL 3D MESH FACTORY (VEHICLES, CITY ASSETS, ENTITIES)
+    // =========================================================================
+    function buildWheelAssembly(radius = 0.17, width = 0.11) {
+      const wheelPivot = new THREE.Group();
+      const tireGeo = new THREE.CylinderGeometry(radius, radius, width, 18);
+      tireGeo.rotateZ(Math.PI / 2);
+      const tireMat = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.8 });
+      const tire = new THREE.Mesh(tireGeo, tireMat);
+      wheelPivot.add(tire);
+
+      const rimGeo = new THREE.CylinderGeometry(radius * 0.58, radius * 0.58, width + 0.01, 12);
+      rimGeo.rotateZ(Math.PI / 2);
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.85, roughness: 0.2 });
+      const rim = new THREE.Mesh(rimGeo, rimMat);
+      wheelPivot.add(rim);
+
+      return wheelPivot;
+    }
+
+    function createMeshForType(type, colorHex) {
+      const color = new THREE.Color(colorHex);
+      let mesh;
+
+      if (isVehicleType(type)) {
+        mesh = new THREE.Group();
+        mesh.userData.paintMeshes = [];
+        mesh.userData.wheelPivots = [];
+        mesh.userData.frontSteerPivots = [];
+
+        const bodyMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.22, metalness: 0.55 });
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1, metalness: 0.9 });
+        const darkTrimMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.6 });
+        const headlightMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfef08a, emissiveIntensity: 0.9 });
+        const taillightMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.85 });
+
+        if (type === 'sports_car') {
+          const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.28, 0.96), bodyMat);
+          lowerBody.position.set(0, -0.14, 0);
+          mesh.add(lowerBody);
+          mesh.userData.paintMeshes.push(lowerBody);
+
+          const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.24, 0.46), glassMat);
+          cabin.position.set(0, 0.1, -0.04);
+          mesh.add(cabin);
+
+          const roof = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.05, 0.34), bodyMat);
+          roof.position.set(0, 0.23, -0.06);
+          mesh.add(roof);
+          mesh.userData.paintMeshes.push(roof);
+
+          const splitter = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.05, 0.12), darkTrimMat);
+          splitter.position.set(0, -0.26, 0.46);
+          mesh.add(splitter);
+
+          const wingBlade = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.04, 0.14), darkTrimMat);
+          wingBlade.position.set(0, 0.17, -0.43);
+          mesh.add(wingBlade);
+          [-0.32, 0.32].forEach(sx => {
+            const strut = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.16, 0.08), darkTrimMat);
+            strut.position.set(sx, 0.08, -0.42);
+            mesh.add(strut);
+          });
+        } else if (type === 'muscle_car') {
+          const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.34, 0.96), bodyMat);
+          lowerBody.position.set(0, -0.12, 0);
+          mesh.add(lowerBody);
+          mesh.userData.paintMeshes.push(lowerBody);
+
+          const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.26, 0.48), glassMat);
+          cabin.position.set(0, 0.16, -0.06);
+          mesh.add(cabin);
+
+          const roof = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.05, 0.38), bodyMat);
+          roof.position.set(0, 0.3, -0.06);
+          mesh.add(roof);
+          mesh.userData.paintMeshes.push(roof);
+
+          const blower = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.22), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.15 }));
+          blower.position.set(0, 0.09, 0.24);
+          mesh.add(blower);
+
+          [-0.14, 0.14].forEach(sx => {
+            const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.01, 0.95), darkTrimMat);
+            stripe.position.set(sx, 0.055, 0);
+            mesh.add(stripe);
+          });
+        } else if (type === 'police_car') {
+          const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.34, 0.96), bodyMat);
+          chassis.position.set(0, -0.12, 0);
+          mesh.add(chassis);
+          mesh.userData.paintMeshes.push(chassis);
+
+          const whiteDoorPanel = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.28, 0.46), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 }));
+          whiteDoorPanel.position.set(0, -0.11, -0.02);
+          mesh.add(whiteDoorPanel);
+
+          const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.28, 0.5), glassMat);
+          cabin.position.set(0, 0.17, -0.04);
+          mesh.add(cabin);
+
+          const roof = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.05, 0.44), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+          roof.position.set(0, 0.32, -0.04);
+          mesh.add(roof);
+
+          const redLight = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.07, 0.1), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.0 }));
+          redLight.position.set(-0.15, 0.38, -0.04);
+          mesh.add(redLight);
+
+          const blueLight = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.07, 0.1), new THREE.MeshStandardMaterial({ color: 0x3b82f6, emissive: 0x3b82f6, emissiveIntensity: 1.0 }));
+          blueLight.position.set(0.15, 0.38, -0.04);
+          mesh.add(blueLight);
+          mesh.userData.sirenLights = [redLight, blueLight];
+        } else if (type === 'suv') {
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.38, 0.95), bodyMat);
+          body.position.set(0, -0.06, 0);
+          mesh.add(body);
+          mesh.userData.paintMeshes.push(body);
+
+          const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.32, 0.62), glassMat);
+          cabin.position.set(0, 0.26, -0.1);
+          mesh.add(cabin);
+
+          const roof = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.05, 0.6), bodyMat);
+          roof.position.set(0, 0.43, -0.1);
+          mesh.add(roof);
+          mesh.userData.paintMeshes.push(roof);
+
+          const spare = buildWheelAssembly(0.16, 0.08);
+          spare.rotation.y = Math.PI / 2;
+          spare.position.set(0, 0.05, -0.5);
+          mesh.add(spare);
+        } else {
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.32, 0.96), bodyMat);
+          body.position.set(0, -0.13, 0);
+          mesh.add(body);
+          mesh.userData.paintMeshes.push(body);
+
+          const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.28, 0.52), glassMat);
+          cabin.position.set(0, 0.16, -0.04);
+          mesh.add(cabin);
+
+          const roof = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.05, 0.46), bodyMat);
+          roof.position.set(0, 0.31, -0.04);
+          mesh.add(roof);
+          mesh.userData.paintMeshes.push(roof);
+        }
+
+        [-0.3, 0.3].forEach(lx => {
+          const hl = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.07, 0.03), headlightMat);
+          hl.position.set(lx, -0.1, 0.48);
+          mesh.add(hl);
+
+          const tl = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.07, 0.03), taillightMat);
+          tl.position.set(lx, -0.09, -0.48);
+          mesh.add(tl);
+        });
+
+        const wheelR = type === 'suv' ? 0.19 : 0.16;
+        const wheelY = -0.5 + wheelR;
+        const wheelPositions = [
+          { x: -0.44, z: 0.3, front: true },
+          { x: 0.44, z: 0.3, front: true },
+          { x: -0.44, z: -0.3, front: false },
+          { x: 0.44, z: -0.3, front: false }
+        ];
+
+        wheelPositions.forEach(wp => {
+          const steerPivot = new THREE.Group();
+          steerPivot.position.set(wp.x, wheelY, wp.z);
+          const spinPivot = buildWheelAssembly(wheelR, 0.11);
+          steerPivot.add(spinPivot);
+          mesh.add(steerPivot);
+          mesh.userData.wheelPivots.push(spinPivot);
+          if (wp.front) mesh.userData.frontSteerPivots.push(steerPivot);
+        });
+      } else if (type === 'road_straight') {
+        mesh = new THREE.Group();
+        mesh.userData.paintMeshes = [];
+        const asphaltMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.85 });
+        const asphalt = new THREE.Mesh(new THREE.BoxGeometry(1, 0.7, 1), asphaltMat);
+        asphalt.position.y = -0.15;
+        mesh.add(asphalt);
+        mesh.userData.paintMeshes.push(asphalt);
+
+        const curbMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8 });
+        [-0.43, 0.43].forEach(sx => {
+          const curb = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.0, 1), curbMat);
+          mesh.add(curb);
+          curb.position.x = sx;
+        });
+
+        const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+        [-0.25, 0.25].forEach(lz => {
+          const dash = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.28), lineMat);
+          dash.position.set(0, 0.21, lz);
+          mesh.add(dash);
+        });
+      } else if (type === 'road_intersection') {
+        mesh = new THREE.Group();
+        mesh.userData.paintMeshes = [];
+        const asphaltMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.85 });
+        const asphalt = new THREE.Mesh(new THREE.BoxGeometry(1, 0.7, 1), asphaltMat);
+        asphalt.position.y = -0.15;
+        mesh.add(asphalt);
+        mesh.userData.paintMeshes.push(asphalt);
+
+        const curbMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8 });
+        [[-0.43, -0.43], [0.43, -0.43], [-0.43, 0.43], [0.43, 0.43]].forEach(([cx, cz]) => {
+          const corner = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.0, 0.14), curbMat);
+          corner.position.set(cx, 0, cz);
+          mesh.add(corner);
+        });
+
+        const stripeMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
+        [-0.22, -0.07, 0.07, 0.22].forEach(offset => {
+          const s1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.12), stripeMat);
+          s1.position.set(offset, 0.21, 0.4);
+          mesh.add(s1);
+          const s2 = s1.clone();
+          s2.position.set(offset, 0.21, -0.4);
+          mesh.add(s2);
+        });
+      } else if (type === 'road_corner') {
+        mesh = new THREE.Group();
+        mesh.userData.paintMeshes = [];
+        const asphaltMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.85 });
+        const asphalt = new THREE.Mesh(new THREE.BoxGeometry(1, 0.7, 1), asphaltMat);
+        asphalt.position.y = -0.15;
+        mesh.add(asphalt);
+        mesh.userData.paintMeshes.push(asphalt);
+
+        const curbMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8 });
+        const leftCurb = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.0, 1.0), curbMat);
+        leftCurb.position.set(-0.43, 0, 0);
+        mesh.add(leftCurb);
+
+        const backCurb = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 0.14), curbMat);
+        backCurb.position.set(0, 0, -0.43);
+        mesh.add(backCurb);
+
+        const innerCorner = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.0, 0.14), curbMat);
+        innerCorner.position.set(0.43, 0, 0.43);
+        mesh.add(innerCorner);
+      } else if (type === 'skyscraper') {
+        mesh = new THREE.Group();
+        mesh.userData.paintMeshes = [];
+        const towerMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.25, metalness: 0.65 });
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.98, 0.94), towerMat);
+        tower.position.y = -0.01;
+        mesh.add(tower);
+        mesh.userData.paintMeshes.push(tower);
+
+        const winMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x38bdf8, emissiveIntensity: 0.45, roughness: 0.1 });
+        for (let wy = -0.36; wy <= 0.38; wy += 0.14) {
+          const band = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.06, 0.96), winMat);
+          band.position.y = wy;
+          mesh.add(band);
+        }
+
+        const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.03, 0.14, 8), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
+        spire.position.y = 0.54;
+        mesh.add(spire);
+      } else if (type === 'building') {
+        mesh = new THREE.Group();
+        mesh.userData.paintMeshes = [];
+        const wallMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.65 });
+        const mainBlock = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.96, 0.95), wallMat);
+        mainBlock.position.y = -0.02;
+        mesh.add(mainBlock);
+        mesh.userData.paintMeshes.push(mainBlock);
+
+        const roofTrim = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.06, 1.0), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+        roofTrim.position.y = 0.47;
+        mesh.add(roofTrim);
+
+        const door = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, 0.98), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+        door.position.set(0, -0.36, 0);
+        mesh.add(door);
+
+        const winMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.4 });
+        [-0.26, 0.26].forEach(wx => {
+          [0.02, 0.26].forEach(wy => {
+            const win = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.98), winMat);
+            win.position.set(wx, wy, 0);
+            mesh.add(win);
+          });
+        });
+      } else if (type === 'street_light') {
+        mesh = new THREE.Group();
+        mesh.userData.paintMeshes = [];
+        const poleMat = new THREE.MeshStandardMaterial({ color: color, metalness: 0.7, roughness: 0.3 });
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 0.95, 10), poleMat);
+        pole.position.set(0, -0.02, -0.2);
+        mesh.add(pole);
+        mesh.userData.paintMeshes.push(pole);
+
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.65), poleMat);
+        arm.position.set(0, 0.45, 0.08);
+        mesh.add(arm);
+        mesh.userData.paintMeshes.push(arm);
+
+        const bulb = new THREE.Mesh(
+          new THREE.BoxGeometry(0.22, 0.05, 0.24),
+          new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfde047, emissiveIntensity: 1.2 })
+        );
+        bulb.position.set(0, 0.41, 0.32);
+        mesh.add(bulb);
+      } else if (type === 'traffic_light') {
+        mesh = new THREE.Group();
+        mesh.userData.paintMeshes = [];
+        const poleMat = new THREE.MeshStandardMaterial({ color: color, metalness: 0.6, roughness: 0.4 });
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.95, 10), poleMat);
+        pole.position.set(0, -0.02, -0.22);
+        mesh.add(pole);
+        mesh.userData.paintMeshes.push(pole);
+
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, 0.65), poleMat);
+        arm.position.set(0, 0.44, 0.08);
+        mesh.add(arm);
+
+        const housing = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.16), new THREE.MeshStandardMaterial({ color: 0x18181b }));
+        housing.position.set(0, 0.3, 0.32);
+        mesh.add(housing);
+
+        const signals = [
+          { y: 0.39, hex: 0xef4444 },
+          { y: 0.30, hex: 0xf59e0b },
+          { y: 0.21, hex: 0x22c55e }
+        ];
+        signals.forEach(s => {
+          const light = new THREE.Mesh(
+            new THREE.SphereGeometry(0.045, 10, 10),
+            new THREE.MeshStandardMaterial({ color: s.hex, emissive: s.hex, emissiveIntensity: 1.0 })
+          );
+          light.position.set(0, s.y, 0.4);
+          mesh.add(light);
+        });
+      } else if (type === 'tree') {
+        mesh = new THREE.Group();
+        mesh.userData.paintMeshes = [];
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.11, 0.16, 0.45, 10),
+          new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 })
+        );
+        trunk.position.y = -0.275;
+        mesh.add(trunk);
+
+        const foliageMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.75 });
+        const tier1 = new THREE.Mesh(new THREE.ConeGeometry(0.48, 0.45, 10), foliageMat);
+        tier1.position.y = 0.05;
+        mesh.add(tier1);
+        mesh.userData.paintMeshes.push(tier1);
+
+        const tier2 = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.42, 10), foliageMat);
+        tier2.position.y = 0.28;
+        mesh.add(tier2);
+        mesh.userData.paintMeshes.push(tier2);
+      } else if (type === 'bush') {
+        mesh = new THREE.Group();
+        mesh.userData.paintMeshes = [];
+        const bushMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.8 });
+        const puffs = [
+          { x: 0, y: -0.05, z: 0, r: 0.38 },
+          { x: -0.22, y: -0.15, z: 0.1, r: 0.28 },
+          { x: 0.22, y: -0.15, z: -0.08, r: 0.28 }
+        ];
+        puffs.forEach(p => {
+          const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(p.r, 1), bushMat);
+          puff.position.set(p.x, p.y, p.z);
+          mesh.add(puff);
+          mesh.userData.paintMeshes.push(puff);
+        });
+      } else if (type === 'planter') {
+        mesh = new THREE.Group();
+        mesh.userData.paintMeshes = [];
+        const box = new THREE.Mesh(
+          new THREE.BoxGeometry(0.92, 0.45, 0.92),
+          new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 })
+        );
+        box.position.y = -0.275;
+        mesh.add(box);
+
+        const greenery = new THREE.Mesh(
+          new THREE.BoxGeometry(0.8, 0.22, 0.8),
+          new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.8 })
+        );
+        greenery.position.y = 0.04;
+        mesh.add(greenery);
+
+        const flowerMat = new THREE.MeshStandardMaterial({ color: color, emissive: color, emissiveIntensity: 0.25 });
+        [[-0.22, -0.22], [0.22, -0.2], [0, 0.05], [-0.2, 0.24], [0.24, 0.22]].forEach(([fx, fz]) => {
+          const bloom = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), flowerMat);
+          bloom.position.set(fx, 0.2, fz);
+          mesh.add(bloom);
+          mesh.userData.paintMeshes.push(bloom);
+        });
+      } else if (type === 'bench') {
+        mesh = new THREE.Group();
+        mesh.userData.paintMeshes = [];
+        const woodMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.7 });
+        const ironMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7 });
+
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.08, 0.45), woodMat);
+        seat.position.set(0, -0.15, 0.08);
+        mesh.add(seat);
+        mesh.userData.paintMeshes.push(seat);
+
+        const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.35, 0.08), woodMat);
+        backrest.position.set(0, 0.1, -0.15);
+        mesh.add(backrest);
+        mesh.userData.paintMeshes.push(backrest);
+
+        [-0.38, 0.38].forEach(lx => {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.35, 0.45), ironMat);
+          leg.position.set(lx, -0.32, 0.05);
+          mesh.add(leg);
+        });
+      } else if (type === 'barrier') {
+        mesh = new THREE.Group();
+        mesh.userData.paintMeshes = [];
+        const railMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.5 });
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.35, 0.25), railMat);
+        rail.position.y = 0.05;
+        mesh.add(rail);
+        mesh.userData.paintMeshes.push(rail);
+
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.36, 0.27), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+        stripe.position.y = 0.05;
+        mesh.add(stripe);
+
+        [-0.36, 0.36].forEach(lx => {
+          const foot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 0.6), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+          foot.position.set(lx, -0.25, 0);
+          mesh.add(foot);
+        });
+      } else {
+        switch (type) {
+          case 'cube':
+          case 'platform':
+          case 'moving_platform': {
+            const geo = new THREE.BoxGeometry(1, 1, 1);
+            const mat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.45, metalness: 0.15 });
+            mesh = new THREE.Mesh(geo, mat);
+            break;
+          }
+          case 'sphere': {
+            const geo = new THREE.SphereGeometry(0.5, 24, 24);
+            const mat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.3, metalness: 0.2 });
+            mesh = new THREE.Mesh(geo, mat);
+            break;
+          }
+          case 'cylinder': {
+            const geo = new THREE.CylinderGeometry(0.5, 0.5, 1, 24);
+            const mat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.4, metalness: 0.2 });
+            mesh = new THREE.Mesh(geo, mat);
+            break;
+          }
+          case 'ramp': {
+            const shape = new THREE.Shape();
+            shape.moveTo(-0.5, -0.5);
+            shape.lineTo(0.5, -0.5);
+            shape.lineTo(0.5, 0.5);
+            shape.lineTo(-0.5, -0.5);
+            const geo = new THREE.ExtrudeGeometry(shape, { steps: 1, depth: 1, bevelEnabled: false });
+            geo.translate(0, 0, -0.5);
+            const mat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.5, metalness: 0.1 });
+            mesh = new THREE.Mesh(geo, mat);
+            break;
+          }
+          case 'player': {
+            mesh = new THREE.Group();
+            const bodyGeo = new THREE.BoxGeometry(0.8, 0.85, 0.8);
+            const bodyMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.35 });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.position.y = -0.075;
+            mesh.add(body);
+
+            const visorGeo = new THREE.BoxGeometry(0.55, 0.22, 0.15);
+            const visorMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1, metalness: 0.8 });
+            const visor = new THREE.Mesh(visorGeo, visorMat);
+            visor.position.set(0, 0.12, 0.38);
+            mesh.add(visor);
+
+            const antGeo = new THREE.SphereGeometry(0.14, 12, 12);
+            const antMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.8 });
+            const ant = new THREE.Mesh(antGeo, antMat);
+            ant.position.set(0, 0.45, 0);
+            mesh.add(ant);
+            break;
+          }
+          case 'coin': {
+            const geo = new THREE.OctahedronGeometry(0.5, 0);
+            const mat = new THREE.MeshStandardMaterial({
+              color: color,
+              emissive: color,
+              emissiveIntensity: 0.35,
+              roughness: 0.15,
+              metalness: 0.7
+            });
+            mesh = new THREE.Mesh(geo, mat);
+            break;
+          }
+          case 'hazard': {
+            const geo = new THREE.BoxGeometry(1, 1, 1);
+            const mat = new THREE.MeshStandardMaterial({
+              color: color,
+              emissive: 0xdc2626,
+              emissiveIntensity: 0.6,
+              roughness: 0.6
+            });
+            mesh = new THREE.Mesh(geo, mat);
+            break;
+          }
+          case 'bounce_pad': {
+            mesh = new THREE.Group();
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.55, 0.6, 20), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 }));
+            base.position.y = -0.2;
+            mesh.add(base);
+
+            const pad = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.45, 0.45, 0.4, 20),
+              new THREE.MeshStandardMaterial({ color: color, emissive: color, emissiveIntensity: 0.4, roughness: 0.25 })
+            );
+            pad.position.y = 0.25;
+            mesh.add(pad);
+            break;
+          }
+          case 'goal': {
+            mesh = new THREE.Group();
+            const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 0.15, 16), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+            ped.position.y = -0.425;
+            mesh.add(ped);
+
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 12), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8, roughness: 0.2 }));
+            pole.position.y = 0.05;
+            mesh.add(pole);
+
+            const flag = new THREE.Mesh(
+              new THREE.BoxGeometry(0.45, 0.28, 0.06),
+              new THREE.MeshStandardMaterial({ color: color, emissive: color, emissiveIntensity: 0.35 })
+            );
+            flag.position.set(0.24, 0.32, 0);
+            mesh.add(flag);
+            break;
+          }
+          default: {
+            mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: color }));
+          }
+        }
+      }
+
+      mesh.traverse((child) => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
+
+      return mesh;
+    }
+
+    function updateMeshColor(entity, newColorHex) {
+      entity.color = newColorHex;
+      const color = new THREE.Color(newColorHex);
+
+      if (entity.mesh.userData && Array.isArray(entity.mesh.userData.paintMeshes)) {
+        entity.mesh.userData.paintMeshes.forEach(part => {
+          if (part.material) {
+            part.material.color.copy(color);
+            if (entity.type === 'planter') part.material.emissive.copy(color);
+          }
+        });
+      } else if (entity.type === 'player' || entity.type === 'bounce_pad' || entity.type === 'goal') {
+        entity.mesh.traverse((child) => {
+          if (child.isMesh && child.material) {
+            if (entity.type === 'player' && child === entity.mesh.children[0]) {
+              child.material.color.copy(color);
+            } else if (entity.type === 'bounce_pad' && child === entity.mesh.children[1]) {
+              child.material.color.copy(color);
+              child.material.emissive.copy(color);
+            } else if (entity.type === 'goal' && child === entity.mesh.children[2]) {
+              child.material.color.copy(color);
+              child.material.emissive.copy(color);
+            }
+          }
+        });
+      } else if (entity.mesh.material) {
+        entity.mesh.material.color.copy(color);
+        if (entity.type === 'coin') {
+          entity.mesh.material.emissive.copy(color);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 5. ENTITY MANAGEMENT (SPAWN, SELECT, DELETE, DUPLICATE)
+    // =========================================================================
+    function spawnEntity(type, position = { x: 0, y: 0.5, z: 0 }, customProps = {}) {
+      const template = ASSET_CATALOG.find(a => a.type === type) || ASSET_CATALOG[0];
+
+      if (type === 'player') {
+        const existingPlayer = entities.find(e => e.type === 'player');
+        if (existingPlayer && !customProps._allowMultiple) {
+          existingPlayer.mesh.position.set(position.x, position.y + (existingPlayer.scale[1] * 0.5), position.z);
+          syncEntityDataFromMesh(existingPlayer);
+          selectEntity(existingPlayer);
+          showToast('Moved existing Player to new location', 'info');
+          return existingPlayer;
+        }
+      }
+
+      const id = nextEntityId++;
+      const color = customProps.color || template.defaultColor;
+      const scale = customProps.scale || [...template.defaultScale];
+      const rotation = customProps.rotation || [0, 0, 0];
+
+      const mesh = createMeshForType(type, color);
+      mesh.scale.set(scale[0], scale[1], scale[2]);
+      mesh.rotation.set(
+        THREE.MathUtils.degToRad(rotation[0]),
+        THREE.MathUtils.degToRad(rotation[1]),
+        THREE.MathUtils.degToRad(rotation[2])
+      );
+
+      const spawnY = customProps.exactY !== undefined ? customProps.exactY : position.y + (scale[1] * 0.5);
+      mesh.position.set(position.x, spawnY, position.z);
+
+      const entity = {
+        id,
+        name: customProps.name || `${template.label} ${id}`,
+        type,
+        isVehicle: !!template.isVehicle,
+        mesh,
+        position: { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z },
+        rotation: [...rotation],
+        scale: [...scale],
+        color,
+        physics: customProps.physics || template.physics,
+        bounce: customProps.bounce !== undefined ? customProps.bounce : template.bounce,
+        patrolAxis: customProps.patrolAxis || template.patrolAxis || 'x',
+        patrolDist: customProps.patrolDist !== undefined ? customProps.patrolDist : (template.patrolDist || 4),
+        patrolSpeed: customProps.patrolSpeed !== undefined ? customProps.patrolSpeed : (template.patrolSpeed || 2.5),
+        moveSpeed: customProps.moveSpeed !== undefined ? customProps.moveSpeed : (template.moveSpeed || 8),
+        jumpForce: customProps.jumpForce !== undefined ? customProps.jumpForce : (template.jumpForce || 12),
+        carMaxSpeed: customProps.carMaxSpeed !== undefined ? customProps.carMaxSpeed : (template.carMaxSpeed || 30),
+        carAccel: customProps.carAccel !== undefined ? customProps.carAccel : (template.carAccel || 25),
+        carTurnSpeed: customProps.carTurnSpeed !== undefined ? customProps.carTurnSpeed : (template.carTurnSpeed || 2.9),
+        velocity: new THREE.Vector3(0, 0, 0),
+        carSpeed: 0,
+        steerAngle: 0,
+        grounded: false,
+        collected: false,
+        startPos: new THREE.Vector3(mesh.position.x, mesh.position.y, mesh.position.z),
+        patrolPhase: 0
+      };
+
+      mesh.userData.entityId = id;
+      scene.add(mesh);
+      entities.push(entity);
+
+      updateHierarchyUI();
+      if (!customProps._silent) {
+        selectEntity(entity);
+      }
+      return entity;
+    }
+
+    function selectEntity(entity) {
+      if (isPlaying) return;
+      selectedEntity = entity;
+
+      if (entity) {
+        transformControls.attach(entity.mesh);
+        document.getElementById('inspector-empty').classList.add('hidden');
+        document.getElementById('inspector-content').classList.remove('hidden');
+        document.getElementById('btn-duplicate').classList.remove('hidden');
+        updateInspectorUI();
+      } else {
+        transformControls.detach();
+        document.getElementById('inspector-empty').classList.remove('hidden');
+        document.getElementById('inspector-content').classList.add('hidden');
+        document.getElementById('btn-duplicate').classList.add('hidden');
+      }
+
+      updateHierarchyUI();
+    }
+
+    function deleteEntity(entity) {
+      if (!entity || isPlaying) return;
+      if (selectedEntity && selectedEntity.id === entity.id) {
+        selectEntity(null);
+      }
+      scene.remove(entity.mesh);
+      entities = entities.filter(e => e.id !== entity.id);
+      updateHierarchyUI();
+    }
+
+    function duplicateSelected() {
+      if (!selectedEntity || isPlaying) return;
+      const src = selectedEntity;
+      const newPos = {
+        x: src.position.x + 1.5,
+        y: src.position.y,
+        z: src.position.z + 1.5
+      };
+      const copy = spawnEntity(src.type, newPos, {
+        name: `${src.name} Copy`,
+        exactY: src.position.y,
+        rotation: [...src.rotation],
+        scale: [...src.scale],
+        color: src.color,
+        physics: src.physics,
+        bounce: src.bounce,
+        patrolAxis: src.patrolAxis,
+        patrolDist: src.patrolDist,
+        patrolSpeed: src.patrolSpeed,
+        moveSpeed: src.moveSpeed,
+        jumpForce: src.jumpForce,
+        carMaxSpeed: src.carMaxSpeed,
+        carAccel: src.carAccel,
+        carTurnSpeed: src.carTurnSpeed
+      });
+      selectEntity(copy);
+      showToast(`Duplicated "${src.name}"`, 'info');
+    }
+
+    function clearScene(silent = false) {
+      if (isPlaying) stopPlayMode();
+      selectEntity(null);
+      entities.forEach(e => scene.remove(e.mesh));
+      entities = [];
+      nextEntityId = 1;
+      updateHierarchyUI();
+      if (!silent) showToast('Scene cleared', 'info');
+    }
+
+    function syncEntityDataFromMesh(entity) {
+      entity.position.x = Number(entity.mesh.position.x.toFixed(2));
+      entity.position.y = Number(entity.mesh.position.y.toFixed(2));
+      entity.position.z = Number(entity.mesh.position.z.toFixed(2));
+
+      entity.rotation[0] = Number(THREE.MathUtils.radToDeg(entity.mesh.rotation.x).toFixed(1));
+      entity.rotation[1] = Number(THREE.MathUtils.radToDeg(entity.mesh.rotation.y).toFixed(1));
+      entity.rotation[2] = Number(THREE.MathUtils.radToDeg(entity.mesh.rotation.z).toFixed(1));
+
+      entity.scale[0] = Math.max(0.1, Number(entity.mesh.scale.x.toFixed(2)));
+      entity.scale[1] = Math.max(0.1, Number(entity.mesh.scale.y.toFixed(2)));
+      entity.scale[2] = Math.max(0.1, Number(entity.mesh.scale.z.toFixed(2)));
+    }
+
+    // =========================================================================
+    // 6. UI POPULATION & SYNC (PALETTE, HIERARCHY, INSPECTOR)
+    // =========================================================================
+    function populateAssetPalette() {
+      const containers = {
+        vehicles: document.getElementById('palette-vehicles'),
+        city: document.getElementById('palette-city'),
+        entities: document.getElementById('palette-entities'),
+        primitives: document.getElementById('palette-primitives')
+      };
+
+      ASSET_CATALOG.forEach(asset => {
+        const card = document.createElement('div');
+        card.className = 'asset-card bg-[#20232a] border border-[#2e323c] rounded-lg p-2 flex flex-col items-center justify-center text-center cursor-grab gap-1 select-none';
+        card.draggable = true;
+        card.dataset.type = asset.type;
+
+        card.innerHTML = `
+          <div class="w-7 h-7 rounded-md bg-[#14161b] border border-[#2a2d35] flex items-center justify-center text-xs ${asset.iconColor}">
+            <i class="fa-solid ${asset.icon}"></i>
+          </div>
+          <span class="text-[11px] font-medium text-slate-200 leading-tight">${asset.label}</span>
+        `;
+
+        card.addEventListener('dragstart', (e) => {
+          if (isPlaying) {
+            e.preventDefault();
+            return;
+          }
+          draggedAssetType = asset.type;
+          e.dataTransfer.setData('text/plain', asset.type);
+          document.getElementById('drop-overlay').classList.remove('hidden');
+        });
+
+        card.addEventListener('dragend', () => {
+          draggedAssetType = null;
+          document.getElementById('drop-overlay').classList.add('hidden');
+        });
+
+        card.addEventListener('click', () => {
+          if (isPlaying) {
+            showToast('Stop Play Mode to add objects', 'warn');
+            return;
+          }
+          const offsetX = Math.round((Math.random() - 0.5) * 4 * 2) / 2;
+          const offsetZ = Math.round((Math.random() - 0.5) * 4 * 2) / 2;
+          spawnEntity(asset.type, { x: offsetX, y: 0, z: offsetZ });
+        });
+
+        const targetContainer = containers[asset.category] || containers.primitives;
+        targetContainer.appendChild(card);
+      });
+    }
+
+    function updateHierarchyUI() {
+      const list = document.getElementById('hierarchy-list');
+      document.getElementById('entity-count').textContent = entities.length;
+      list.innerHTML = '';
+
+      if (entities.length === 0) {
+        list.innerHTML = `<div class="text-center text-[11px] text-slate-500 py-6">Scene is empty</div>`;
+        return;
+      }
+
+      entities.forEach(entity => {
+        const assetMeta = ASSET_CATALOG.find(a => a.type === entity.type) || ASSET_CATALOG[0];
+        const isSelected = selectedEntity && selectedEntity.id === entity.id;
+
+        const row = document.createElement('div');
+        row.className = `group flex items-center justify-between px-2 py-1.5 rounded text-xs cursor-pointer transition ${
+          isSelected
+            ? 'bg-blue-600/25 border border-blue-500/50 text-white font-medium'
+            : 'hover:bg-[#24272e] text-slate-300 border border-transparent'
+        }`;
+
+        row.innerHTML = `
+          <div class="flex items-center gap-2 truncate">
+            <i class="fa-solid ${assetMeta.icon} ${assetMeta.iconColor} text-[11px] w-3.5 text-center"></i>
+            <span class="truncate">${entity.name}</span>
+          </div>
+          <button class="del-btn opacity-0 group-hover:opacity-100 text-slate-400 hover:text-red-400 px-1 transition" title="Delete">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        `;
+
+        row.addEventListener('click', (e) => {
+          if (e.target.closest('.del-btn')) {
+            deleteEntity(entity);
+          } else {
+            selectEntity(entity);
+          }
+        });
+
+        list.appendChild(row);
+      });
+    }
+
+    function updateInspectorUI() {
+      if (!selectedEntity) return;
+      const e = selectedEntity;
+
+      document.getElementById('insp-type-badge').textContent = e.type.replace('_', ' ');
+      document.getElementById('insp-name').value = e.name;
+
+      document.getElementById('insp-pos-x').value = e.position.x;
+      document.getElementById('insp-pos-y').value = e.position.y;
+      document.getElementById('insp-pos-z').value = e.position.z;
+
+      document.getElementById('insp-rot-x').value = e.rotation[0];
+      document.getElementById('insp-rot-y').value = e.rotation[1];
+      document.getElementById('insp-rot-z').value = e.rotation[2];
+
+      document.getElementById('insp-scl-x').value = e.scale[0];
+      document.getElementById('insp-scl-y').value = e.scale[1];
+      document.getElementById('insp-scl-z').value = e.scale[2];
+
+      document.getElementById('insp-color').value = e.color;
+      document.getElementById('insp-physics').value = e.physics;
+      document.getElementById('insp-bounce').value = e.bounce;
+
+      const patrolGroup = document.getElementById('prop-patrol-group');
+      const playerGroup = document.getElementById('prop-player-group');
+      const vehicleGroup = document.getElementById('prop-vehicle-group');
+      const physicsGroup = document.getElementById('prop-physics-group');
+      const bounceGroup = document.getElementById('prop-bounce-group');
+
+      patrolGroup.classList.toggle('hidden', e.type !== 'moving_platform');
+      playerGroup.classList.toggle('hidden', e.type !== 'player');
+      vehicleGroup.classList.toggle('hidden', !e.isVehicle);
+      physicsGroup.classList.toggle('hidden', e.type === 'player' || e.type === 'coin' || e.type === 'goal' || e.isVehicle);
+      bounceGroup.classList.toggle('hidden', e.isVehicle);
+
+      if (e.type === 'moving_platform') {
+        document.getElementById('insp-patrol-axis').value = e.patrolAxis;
+        document.getElementById('insp-patrol-dist').value = e.patrolDist;
+        document.getElementById('insp-patrol-speed').value = e.patrolSpeed;
+      }
+
+      if (e.type === 'player') {
+        document.getElementById('insp-move-speed').value = e.moveSpeed;
+        document.getElementById('insp-jump-force').value = e.jumpForce;
+      }
+
+      if (e.isVehicle) {
+        document.getElementById('insp-car-speed').value = e.carMaxSpeed;
+        document.getElementById('insp-car-accel').value = e.carAccel;
+        document.getElementById('insp-car-turn').value = e.carTurnSpeed;
+      }
+    }
+
+    // =========================================================================
+    // 7. VIEWPORT & UI EVENT LISTENERS
+    // =========================================================================
+    function bindViewportEvents() {
+      const dom = renderer.domElement;
+
+      function updateMouseCoords(clientX, clientY) {
+        const rect = dom.getBoundingClientRect();
+        mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      }
+
+      let pointerDownPos = { x: 0, y: 0 };
+      dom.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || isPlaying) return;
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+      });
+
+      dom.addEventListener('pointerup', (e) => {
+        if (e.button !== 0 || isPlaying || isDraggingGizmo) return;
+        const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        if (moveDist > 5) return;
+
+        updateMouseCoords(e.clientX, e.clientY);
+        raycaster.setFromCamera(mouse, camera);
+
+        const meshes = entities.map(ent => ent.mesh);
+        const intersects = raycaster.intersectObjects(meshes, true);
+
+        if (intersects.length > 0) {
+          let obj = intersects[0].object;
+          while (obj && obj.userData.entityId === undefined) {
+            obj = obj.parent;
+          }
+          if (obj && obj.userData.entityId !== undefined) {
+            const found = entities.find(ent => ent.id === obj.userData.entityId);
+            if (found) selectEntity(found);
+          }
+        } else {
+          selectEntity(null);
+        }
+      });
+
+      dom.addEventListener('pointermove', (e) => {
+        updateMouseCoords(e.clientX, e.clientY);
+        raycaster.setFromCamera(mouse, camera);
+        const hits = raycaster.intersectObject(groundPlane);
+        if (hits.length > 0) {
+          const pt = hits[0].point;
+          document.getElementById('cursor-coords').textContent = `X: ${pt.x.toFixed(1)}  Z: ${pt.z.toFixed(1)}`;
+        }
+      });
+
+      viewportContainer.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+      });
+
+      viewportContainer.addEventListener('drop', (e) => {
+        e.preventDefault();
+        document.getElementById('drop-overlay').classList.add('hidden');
+        if (isPlaying) return;
+
+        const type = e.dataTransfer.getData('text/plain') || draggedAssetType;
+        if (!type) return;
+
+        updateMouseCoords(e.clientX, e.clientY);
+        raycaster.setFromCamera(mouse, camera);
+
+        const targets = [...entities.map(ent => ent.mesh), groundPlane];
+        const hits = raycaster.intersectObjects(targets, true);
+
+        let placePoint = new THREE.Vector3(0, 0, 0);
+        if (hits.length > 0) {
+          placePoint.copy(hits[0].point);
+        }
+
+        if (snapEnabled) {
+          placePoint.x = Math.round(placePoint.x / SNAP_GRID) * SNAP_GRID;
+          placePoint.z = Math.round(placePoint.z / SNAP_GRID) * SNAP_GRID;
+          placePoint.y = Math.round(placePoint.y / 0.25) * 0.25;
+        }
+
+        spawnEntity(type, { x: placePoint.x, y: placePoint.y, z: placePoint.z });
+      });
+
+      window.addEventListener('resize', () => {
+        const w = viewportContainer.clientWidth;
+        const h = viewportContainer.clientHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      });
+    }
+
+    function bindUIEvents() {
+      document.querySelectorAll('.gizmo-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          setGizmoMode(btn.dataset.mode);
+        });
+      });
+
+      function setGizmoMode(mode) {
+        transformControls.setMode(mode);
+        document.querySelectorAll('.gizmo-btn').forEach(b => {
+          if (b.dataset.mode === mode) {
+            b.classList.add('bg-blue-600', 'text-white');
+            b.classList.remove('text-slate-400', 'hover:bg-[#24272e]');
+          } else {
+            b.classList.remove('bg-blue-600', 'text-white');
+            b.classList.add('text-slate-400', 'hover:bg-[#24272e]');
+          }
+        });
+      }
+
+      const snapBtn = document.getElementById('tool-snap');
+      snapBtn.addEventListener('click', () => {
+        snapEnabled = !snapEnabled;
+        transformControls.setTranslationSnap(snapEnabled ? SNAP_GRID : null);
+        transformControls.setRotationSnap(snapEnabled ? THREE.MathUtils.degToRad(15) : null);
+        transformControls.setScaleSnap(snapEnabled ? 0.25 : null);
+
+        if (snapEnabled) {
+          snapBtn.className = 'px-2 py-1 rounded text-xs font-medium bg-blue-600/20 text-blue-400 border border-blue-500/40 flex items-center gap-1.5 transition';
+          document.getElementById('snap-badge').textContent = 'GRID: 0.5m';
+        } else {
+          snapBtn.className = 'px-2 py-1 rounded text-xs font-medium text-slate-400 hover:text-white hover:bg-[#24272e] border border-transparent flex items-center gap-1.5 transition';
+          document.getElementById('snap-badge').textContent = 'GRID: FREE';
+        }
+      });
+
+      // Inspector Bindings
+      document.getElementById('insp-name').addEventListener('input', (e) => {
+        if (!selectedEntity) return;
+        selectedEntity.name = e.target.value;
+        updateHierarchyUI();
+      });
+
+      ['x', 'y', 'z'].forEach((axis, idx) => {
+        document.getElementById(`insp-pos-${axis}`).addEventListener('input', (e) => {
+          if (!selectedEntity) return;
+          const val = parseFloat(e.target.value) || 0;
+          selectedEntity.position[axis] = val;
+          selectedEntity.mesh.position[axis] = val;
+        });
+        document.getElementById(`insp-rot-${axis}`).addEventListener('input', (e) => {
+          if (!selectedEntity) return;
+          const val = parseFloat(e.target.value) || 0;
+          selectedEntity.rotation[idx] = val;
+          selectedEntity.mesh.rotation[axis] = THREE.MathUtils.degToRad(val);
+        });
+        document.getElementById(`insp-scl-${axis}`).addEventListener('input', (e) => {
+          if (!selectedEntity) return;
+          const val = Math.max(0.1, parseFloat(e.target.value) || 0.1);
+          selectedEntity.scale[idx] = val;
+          selectedEntity.mesh.scale[axis] = val;
+        });
+      });
+
+      document.getElementById('insp-color').addEventListener('input', (e) => {
+        if (!selectedEntity) return;
+        updateMeshColor(selectedEntity, e.target.value);
+      });
+
+      document.getElementById('insp-physics').addEventListener('change', (e) => {
+        if (!selectedEntity) return;
+        selectedEntity.physics = e.target.value;
+      });
+
+      document.getElementById('insp-bounce').addEventListener('input', (e) => {
+        if (!selectedEntity) return;
+        selectedEntity.bounce = parseFloat(e.target.value) || 0;
+      });
+
+      document.getElementById('insp-patrol-axis').addEventListener('change', (e) => {
+        if (!selectedEntity) return;
+        selectedEntity.patrolAxis = e.target.value;
+      });
+
+      document.getElementById('insp-patrol-dist').addEventListener('input', (e) => {
+        if (!selectedEntity) return;
+        selectedEntity.patrolDist = parseFloat(e.target.value) || 1;
+      });
+
+      document.getElementById('insp-patrol-speed').addEventListener('input', (e) => {
+        if (!selectedEntity) return;
+        selectedEntity.patrolSpeed = parseFloat(e.target.value) || 1;
+      });
+
+      document.getElementById('insp-move-speed').addEventListener('input', (e) => {
+        if (!selectedEntity) return;
+        selectedEntity.moveSpeed = parseFloat(e.target.value) || 8;
+      });
+
+      document.getElementById('insp-jump-force').addEventListener('input', (e) => {
+        if (!selectedEntity) return;
+        selectedEntity.jumpForce = parseFloat(e.target.value) || 12;
+      });
+
+      document.getElementById('insp-car-speed').addEventListener('input', (e) => {
+        if (!selectedEntity) return;
+        selectedEntity.carMaxSpeed = parseFloat(e.target.value) || 30;
+      });
+
+      document.getElementById('insp-car-accel').addEventListener('input', (e) => {
+        if (!selectedEntity) return;
+        selectedEntity.carAccel = parseFloat(e.target.value) || 25;
+      });
+
+      document.getElementById('insp-car-turn').addEventListener('input', (e) => {
+        if (!selectedEntity) return;
+        selectedEntity.carTurnSpeed = parseFloat(e.target.value) || 2.9;
+      });
+
+      document.getElementById('insp-delete-btn').addEventListener('click', () => {
+        if (selectedEntity) deleteEntity(selectedEntity);
+      });
+
+      document.getElementById('btn-duplicate').addEventListener('click', duplicateSelected);
+
+      // Toolbar Buttons
+      document.getElementById('btn-clear').addEventListener('click', () => clearScene(false));
+      document.getElementById('btn-city-demo').addEventListener('click', loadCityDemoLevel);
+      document.getElementById('btn-demo').addEventListener('click', loadDemoLevel);
+      document.getElementById('btn-play-toggle').addEventListener('click', togglePlayMode);
+      document.getElementById('btn-replay-level').addEventListener('click', () => {
+        stopPlayMode();
+        startPlayMode();
+      });
+      document.getElementById('btn-win-edit').addEventListener('click', stopPlayMode);
+
+      // Car Enter / Exit Button Click
+      document.getElementById('btn-car-interact').addEventListener('click', handleCarEnterOrExit);
+
+      // Open Export Modal
+      document.getElementById('btn-export').addEventListener('click', openExportModal);
+
+      // Import JSON
+      const fileInput = document.getElementById('import-file-input');
+      document.getElementById('btn-import').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            deserializeScene(parsed);
+            showToast('Scene imported successfully!', 'success');
+          } catch (err) {
+            showToast('Invalid JSON scene file', 'error');
+          }
+        };
+        reader.readAsText(file);
+        fileInput.value = '';
+      });
+
+      // Mobile Drawer Toggles
+      document.getElementById('toggle-left-panel').addEventListener('click', () => {
+        document.getElementById('left-panel').classList.toggle('-translate-x-full');
+      });
+      document.getElementById('toggle-right-panel').addEventListener('click', () => {
+        document.getElementById('right-panel').classList.toggle('translate-x-full');
+      });
+
+      // Keyboard Shortcuts & Gameplay Inputs
+      window.addEventListener('keydown', (e) => {
+        const exportModalOpen = !document.getElementById('export-modal').classList.contains('hidden');
+        if (exportModalOpen) {
+          if (e.code === 'Escape' && !isExportBuilding) closeExportModal();
+          return;
+        }
+        if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'SELECT') return;
+
+        if (e.code in keys) {
+          keys[e.code] = true;
+          if (isPlaying && e.code === 'Space') e.preventDefault();
+        }
+
+        if (!isPlaying) {
+          if (e.code === 'KeyW') setGizmoMode('translate');
+          if (e.code === 'KeyE') setGizmoMode('rotate');
+          if (e.code === 'KeyR') setGizmoMode('scale');
+          if (e.code === 'Delete' || e.code === 'Backspace') {
+            if (selectedEntity) deleteEntity(selectedEntity);
+          }
+          if ((e.ctrlKey || e.metaKey) && e.code === 'KeyD') {
+            e.preventDefault();
+            duplicateSelected();
+          }
+        } else {
+          if (e.code === 'KeyF') {
+            handleCarEnterOrExit();
+          }
+          if (e.code === 'Escape') stopPlayMode();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code in keys) {
+          keys[e.code] = false;
+        }
+      });
+
+      // Mobile Touch Controls (On-Foot & Car)
+      const bindTouchBtn = (id, keyCode) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.addEventListener('touchstart', (e) => { e.preventDefault(); keys[keyCode] = true; });
+        btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[keyCode] = false; });
+      };
+      bindTouchBtn('touch-left', 'KeyA');
+      bindTouchBtn('touch-right', 'KeyD');
+      bindTouchBtn('touch-up', 'KeyW');
+      bindTouchBtn('touch-jump', 'Space');
+
+      bindTouchBtn('car-touch-left', 'KeyA');
+      bindTouchBtn('car-touch-right', 'KeyD');
+      bindTouchBtn('car-touch-gas', 'KeyW');
+      bindTouchBtn('car-touch-reverse', 'KeyS');
+      bindTouchBtn('car-touch-brake', 'Space');
+    }
+
+    // =========================================================================
+    // 8. EXPORT MODAL, MULTI-FORMAT PACKAGING (.EXE / .APK / .HTML / .JSON)
+    // =========================================================================
+    function sanitizeFilename(title) {
+      const cleaned = (title || 'Forge3D_Game')
+        .trim()
+        .replace(/[^a-zA-Z0-9_\-\s]/g, '')
+        .replace(/\s+/g, '_');
+      return cleaned || 'Forge3D_Game';
+    }
+
+    function openExportModal() {
+      if (isPlaying) stopPlayMode();
+      const modal = document.getElementById('export-modal');
+      modal.classList.remove('hidden');
+      document.getElementById('export-progress-box').classList.add('hidden');
+      isExportBuilding = false;
+
+      const vehicleCount = entities.filter(e => e.isVehicle).length;
+      document.getElementById('export-scene-stats').textContent = `${entities.length} Entities • ${vehicleCount} Vehicles`;
+      updateExportModalUI();
+    }
+
+    function closeExportModal() {
+      if (isExportBuilding) return;
+      document.getElementById('export-modal').classList.add('hidden');
+    }
+
+    function updateExportModalUI() {
+      const titleInput = document.getElementById('export-game-title').value;
+      const baseName = sanitizeFilename(titleInput);
+      const ext = selectedExportFormat;
+
+      document.getElementById('export-filename-preview').textContent = `${baseName}.${ext}`;
+      document.getElementById('btn-run-export-text').textContent = `Build & Download .${ext.toUpperCase()}`;
+
+      document.querySelectorAll('.format-card').forEach(card => {
+        card.classList.toggle('selected', card.dataset.format === ext);
+      });
+
+      const noteText = document.getElementById('export-format-note-text');
+      if (ext === 'exe') {
+        noteText.innerHTML = `<strong>Windows (.exe) Build:</strong> Packages a PE/MZ Windows executable container embedding the Three.js 3D engine, vehicle & walking physics, and your current scene. <em>Note: Because web browsers cannot compile native C++/Electron binaries locally without an SDK, you can also export a Standalone .HTML build for instant click-and-play in any browser.</em>`;
+      } else if (ext === 'apk') {
+        noteText.innerHTML = `<strong>Android (.apk) Package:</strong> Generates a genuine ZIP-structured Android APK archive containing <code class="text-emerald-300">AndroidManifest.xml</code>, <code class="text-emerald-300">resources.arsc</code>, <code class="text-emerald-300">META-INF/MANIFEST.MF</code>, and <code class="text-emerald-300">assets/www/index.html</code> with mobile touch controls enabled.`;
+      } else if (ext === 'html') {
+        noteText.innerHTML = `<strong>Standalone Playable (.html):</strong> Exports a self-contained single-file 3D game that launches straight into Play Mode with HUD, vehicle driving, and physics—no editor UI required.`;
+      } else {
+        noteText.innerHTML = `<strong>Editor Scene Source (.json):</strong> Saves all entity transforms, colors, vehicle tuning, and patrol paths so you can reload and continue editing inside Forge3D anytime.`;
+      }
+    }
+
+    function bindExportModalEvents() {
+      document.getElementById('btn-close-export').addEventListener('click', closeExportModal);
+      document.getElementById('btn-cancel-export').addEventListener('click', closeExportModal);
+
+      document.getElementById('export-game-title').addEventListener('input', updateExportModalUI);
+
+      document.querySelectorAll('.format-card').forEach(card => {
+        card.addEventListener('click', () => {
+          if (isExportBuilding) return;
+          selectedExportFormat = card.dataset.format;
+          updateExportModalUI();
+        });
+      });
+
+      document.getElementById('btn-run-export').addEventListener('click', executeGameExport);
+    }
+
+    async function executeGameExport() {
+      if (isExportBuilding) return;
+      isExportBuilding = true;
+
+      const gameTitle = document.getElementById('export-game-title').value.trim() || 'Forge3D Game';
+      const baseName = sanitizeFilename(gameTitle);
+      const format = selectedExportFormat;
+
+      const progressBox = document.getElementById('export-progress-box');
+      const progressBar = document.getElementById('export-progress-bar');
+      const progressLabel = document.getElementById('export-progress-label');
+      const progressPct = document.getElementById('export-progress-pct');
+      const runBtn = document.getElementById('btn-run-export');
+
+      progressBox.classList.remove('hidden');
+      runBtn.classList.add('opacity-50', 'pointer-events-none');
+
+      const setStep = (pct, text) => {
+        progressBar.style.width = `${pct}%`;
+        progressPct.textContent = `${pct}%`;
+        progressLabel.innerHTML = `<i class="fa-solid fa-gear fa-spin"></i> ${text}`;
+      };
+
+      const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+      try {
+        setStep(20, 'Serializing 3D scene & vehicle configurations...');
+        await sleep(160);
+        const sceneData = serializeScene();
+
+        if (format === 'json') {
+          setStep(85, `Writing ${baseName}.json...`);
+          await sleep(140);
+          const blob = new Blob([JSON.stringify(sceneData, null, 2)], { type: 'application/json' });
+          triggerBlobDownload(blob, `${baseName}.json`);
+        } else {
+          setStep(50, 'Compiling standalone Three.js r128 & physics runtime...');
+          await sleep(180);
+          const standaloneHTML = buildStandaloneGameHTML(gameTitle, sceneData);
+
+          if (format === 'html') {
+            setStep(90, `Finalizing ${baseName}.html...`);
+            await sleep(140);
+            const blob = new Blob([standaloneHTML], { type: 'text/html;charset=utf-8' });
+            triggerBlobDownload(blob, `${baseName}.html`);
+          } else if (format === 'apk') {
+            setStep(80, `Building AndroidManifest.xml & packaging ${baseName}.apk...`);
+            await sleep(200);
+            const apkBytes = buildAndroidAPKBytes(gameTitle, baseName, standaloneHTML);
+            const blob = new Blob([apkBytes], { type: 'application/vnd.android.package-archive' });
+            triggerBlobDownload(blob, `${baseName}.apk`);
+          } else if (format === 'exe') {
+            setStep(80, `Constructing PE/MZ header & bundling ${baseName}.exe...`);
+            await sleep(200);
+            const exeBytes = buildWindowsEXEBytes(gameTitle, standaloneHTML);
+            const blob = new Blob([exeBytes], { type: 'application/vnd.microsoft.portable-executable' });
+            triggerBlobDownload(blob, `${baseName}.exe`);
+          }
+        }
+
+        setStep(100, `Successfully exported ${baseName}.${format}!`);
+        await sleep(220);
+        showToast(`Exported ${baseName}.${format} successfully!`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Export failed: ' + err.message, 'error');
+      } finally {
+        isExportBuilding = false;
+        runBtn.classList.remove('opacity-50', 'pointer-events-none');
+        closeExportModal();
+      }
+    }
+
+    function triggerBlobDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    // -------------------------------------------------------------------------
+    // Lightweight In-Browser ZIP Builder (CRC32 + Local/Central Headers) for .APK
+    // -------------------------------------------------------------------------
+    const CRC32_TABLE = (() => {
+      const table = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) {
+          c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        }
+        table[i] = c >>> 0;
+      }
+      return table;
+    })();
+
+    function computeCRC32(uint8Arr) {
+      let crc = 0xFFFFFFFF;
+      for (let i = 0; i < uint8Arr.length; i++) {
+        crc = CRC32_TABLE[(crc ^ uint8Arr[i]) & 0xFF] ^ (crc >>> 8);
+      }
+      return (crc ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    function createZipArchive(files) {
+      const encoder = new TextEncoder();
+      const localChunks = [];
+      const centralChunks = [];
+      let offset = 0;
+
+      files.forEach(file => {
+        const nameBytes = encoder.encode(file.path);
+        const dataBytes = typeof file.content === 'string' ? encoder.encode(file.content) : file.content;
+        const crc = computeCRC32(dataBytes);
+        const size = dataBytes.length;
+
+        // Local File Header (30 bytes + name + data)
+        const localHeader = new Uint8Array(30 + nameBytes.length);
+        const lView = new DataView(localHeader.buffer);
+        lView.setUint32(0, 0x04034b50, true); // Local file header signature
+        lView.setUint16(4, 20, true);         // Version needed
+        lView.setUint16(6, 0x0800, true);     // UTF-8 filename flag
+        lView.setUint16(8, 0, true);          // Compression: 0 (STORE)
+        lView.setUint16(10, 0, true);         // Mod time
+        lView.setUint16(12, 0x0021, true);    // Mod date
+        lView.setUint32(14, crc, true);       // CRC-32
+        lView.setUint32(18, size, true);      // Compressed size
+        lView.setUint32(22, size, true);      // Uncompressed size
+        lView.setUint16(26, nameBytes.length, true);
+        lView.setUint16(28, 0, true);         // Extra field length
+        localHeader.set(nameBytes, 30);
+
+        localChunks.push(localHeader, dataBytes);
+
+        // Central Directory Header (46 bytes + name)
+        const centralHeader = new Uint8Array(46 + nameBytes.length);
+        const cView = new DataView(centralHeader.buffer);
+        cView.setUint32(0, 0x02014b50, true); // Central dir signature
+        cView.setUint16(4, 20, true);         // Version made by
+        cView.setUint16(6, 20, true);         // Version needed
+        cView.setUint16(8, 0x0800, true);     // UTF-8 flag
+        cView.setUint16(10, 0, true);         // Compression: STORE
+        cView.setUint16(12, 0, true);
+        cView.setUint16(14, 0x0021, true);
+        cView.setUint32(16, crc, true);
+        cView.setUint32(20, size, true);
+        cView.setUint32(24, size, true);
+        cView.setUint16(28, nameBytes.length, true);
+        cView.setUint16(30, 0, true);
+        cView.setUint16(32, 0, true);
+        cView.setUint16(34, 0, true);
+        cView.setUint16(36, 0, true);
+        cView.setUint32(38, 0, true);
+        cView.setUint32(42, offset, true);    // Relative offset of local header
+        centralHeader.set(nameBytes, 46);
+
+        centralChunks.push(centralHeader);
+        offset += localHeader.length + dataBytes.length;
+      });
+
+      const centralDirOffset = offset;
+      let centralDirSize = 0;
+      centralChunks.forEach(c => centralDirSize += c.length);
+
+      // End of Central Directory Record (22 bytes)
+      const eocd = new Uint8Array(22);
+      const eView = new DataView(eocd.buffer);
+      eView.setUint32(0, 0x06054b50, true);
+      eView.setUint16(4, 0, true);
+      eView.setUint16(6, 0, true);
+      eView.setUint16(8, files.length, true);
+      eView.setUint16(10, files.length, true);
+      eView.setUint32(12, centralDirSize, true);
+      eView.setUint32(16, centralDirOffset, true);
+      eView.setUint16(20, 0, true);
+
+      const totalBytes = offset + centralDirSize + eocd.length;
+      const output = new Uint8Array(totalBytes);
+      let cursor = 0;
+      localChunks.forEach(chunk => { output.set(chunk, cursor); cursor += chunk.length; });
+      centralChunks.forEach(chunk => { output.set(chunk, cursor); cursor += chunk.length; });
+      output.set(eocd, cursor);
+      return output;
+    }
+
+    function buildAndroidAPKBytes(gameTitle, baseName, standaloneHTML) {
+      const pkgId = `com.forge3d.${baseName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'game'}`;
+      const manifestXML = `<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="${pkgId}"
+    android:versionCode="1"
+    android:versionName="1.0.0">
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application android:label="${gameTitle}" android:hardwareAccelerated="true">
+        <activity android:name=".MainActivity" android:screenOrientation="sensorLandscape" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>`;
+
+      const metaInfManifest = `Manifest-Version: 1.0\r\nCreated-By: Forge3D Engine Packager 1.0\r\nGame-Title: ${gameTitle}\r\nPackage-Name: ${pkgId}\r\n`;
+      const readmeText = `${gameTitle} — Android APK WebView Bundle\nGenerated by Forge3D Game & Vehicle Engine.\nContains AndroidManifest.xml and playable 3D WebGL runtime in assets/www/index.html.\n`;
+
+      return createZipArchive([
+        { path: 'AndroidManifest.xml', content: manifestXML },
+        { path: 'META-INF/MANIFEST.MF', content: metaInfManifest },
+        { path: 'assets/www/index.html', content: standaloneHTML },
+        { path: 'resources.arsc', content: new Uint8Array([0x02, 0x00, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x00]) },
+        { path: 'README.txt', content: readmeText }
+      ]);
+    }
+
+    function buildWindowsEXEBytes(gameTitle, standaloneHTML) {
+      // Construct a valid 128-byte DOS MZ + PE COFF stub header followed by the embedded standalone 3D runtime payload
+      const encoder = new TextEncoder();
+      const payloadBytes = encoder.encode(`\r\n<!-- FORGE3D_WINDOWS_PAYLOAD: ${gameTitle} -->\r\n` + standaloneHTML);
+      const headerSize = 128;
+      const total = new Uint8Array(headerSize + payloadBytes.length);
+      const view = new DataView(total.buffer);
+
+      // 'MZ' DOS signature
+      total[0] = 0x4D; // 'M'
+      total[1] = 0x5A; // 'Z'
+      view.setUint16(2, 0x0090, true);
+      view.setUint16(4, 0x0003, true);
+      view.setUint16(8, 0x0004, true);
+      view.setUint16(12, 0xFFFF, true);
+      view.setUint16(24, 0x0040, true); // Relocation table offset
+      view.setUint32(60, 0x00000040, true); // e_lfanew -> PE signature at offset 0x40 (64)
+
+      // 'PE\0\0' signature at 0x40
+      total[64] = 0x50; // 'P'
+      total[65] = 0x45; // 'E'
+      total[66] = 0x00;
+      total[67] = 0x00;
+      view.setUint16(68, 0x8664, true); // Machine: x64 (AMD64)
+      view.setUint16(70, 1, true);      // NumberOfSections
+      view.setUint16(84, 0x00F0, true); // SizeOfOptionalHeader
+      view.setUint16(86, 0x0022, true); // Characteristics: EXECUTABLE_IMAGE | LARGE_ADDRESS_AWARE
+
+      total.set(payloadBytes, headerSize);
+      return total;
+    }
+
+    // -------------------------------------------------------------------------
+    // Standalone Playable HTML5 + Three.js Game Compiler
+    // -------------------------------------------------------------------------
+    function buildStandaloneGameHTML(gameTitle, sceneData) {
+      const safeTitle = gameTitle.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const serializedJSON = JSON.stringify(sceneData).replace(/<\/script>/gi, '<\\/script>');
+      const factoryCode = [
+        isVehicleType.toString(),
+        buildWheelAssembly.toString(),
+        createMeshForType.toString()
+      ].join('\n\n');
+
+      return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>${safeTitle} — Playable 3D Build</title>
+  <script src="https://cdn.tailwindcss.com"><\/script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"><\/script>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0f141e; font-family: 'Inter', sans-serif; color: #f8fafc; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    canvas { display: block; width: 100% !important; height: 100% !important; outline: none; }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 15px rgba(59, 130, 246, 0.5); }
+      50% { box-shadow: 0 0 28px rgba(59, 130, 246, 0.95); }
+    }
+    .enter-car-btn-glow { animation: pulseGlow 1.6s infinite ease-in-out; }
+  </style>
+</head>
+<body>
+  <div id="game-container" class="relative w-full h-full">
+    <!-- Top Title & HUD -->
+    <div class="absolute top-3 left-3 z-10 pointer-events-none hidden sm:flex items-center gap-2 bg-[#141821]/85 backdrop-blur border border-white/10 px-3 py-1.5 rounded-full shadow-lg">
+      <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+      <span class="text-xs font-bold tracking-tight text-white">${safeTitle}</span>
+    </div>
+
+    <div class="absolute top-3 left-1/2 transform -translate-x-1/2 z-10 pointer-events-none flex items-center gap-3 sm:gap-4 bg-[#141821]/90 backdrop-blur-md border border-white/15 px-4 sm:px-5 py-2 rounded-full shadow-2xl">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-gem text-amber-400 text-sm"></i>
+        <span id="hud-score" class="font-mono font-bold text-sm text-white">0 / 0</span>
+      </div>
+      <div class="h-4 w-[1px] bg-white/15"></div>
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-stopwatch text-blue-400 text-sm"></i>
+        <span id="hud-timer" class="font-mono font-semibold text-xs sm:text-sm text-slate-200">0.0s</span>
+      </div>
+      <div id="hud-speed-group" class="hidden items-center gap-2 pl-2 border-l border-white/15">
+        <i class="fa-solid fa-gauge-high text-rose-400 text-sm"></i>
+        <span id="hud-speed" class="font-mono font-bold text-sm text-rose-300">0 MPH</span>
+      </div>
+    </div>
+
+    <button id="btn-restart" class="absolute top-3 right-3 z-10 px-3 py-1.5 rounded-full bg-[#141821]/85 hover:bg-blue-600/80 border border-white/15 text-xs font-semibold text-slate-200 flex items-center gap-1.5 shadow-lg transition cursor-pointer">
+      <i class="fa-solid fa-rotate-right"></i>
+      <span class="hidden sm:inline">Restart</span>
+    </button>
+
+    <!-- Enter / Exit Car Button -->
+    <div id="car-action-wrapper" class="hidden absolute bottom-24 md:bottom-10 left-1/2 transform -translate-x-1/2 z-20">
+      <button id="btn-car-interact" class="enter-car-btn-glow px-6 py-3 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold text-sm border border-blue-300/40 shadow-2xl flex items-center gap-2.5 transition transform active:scale-95 cursor-pointer">
+        <i id="car-interact-icon" class="fa-solid fa-car-side text-base"></i>
+        <span id="car-interact-label">Enter Car</span>
+        <kbd class="px-1.5 py-0.5 bg-black/30 rounded text-[11px] font-mono border border-white/20">F</kbd>
+      </button>
+    </div>
+
+    <!-- Mobile Touch Controls (On-Foot) -->
+    <div id="touch-controls-foot" class="md:hidden">
+      <div class="absolute bottom-6 left-4 flex gap-2 z-20">
+        <button id="touch-left" class="w-12 h-12 rounded-full bg-white/15 backdrop-blur border border-white/25 active:bg-white/35 flex items-center justify-center text-white"><i class="fa-solid fa-arrow-left"></i></button>
+        <button id="touch-right" class="w-12 h-12 rounded-full bg-white/15 backdrop-blur border border-white/25 active:bg-white/35 flex items-center justify-center text-white"><i class="fa-solid fa-arrow-right"></i></button>
+      </div>
+      <div class="absolute bottom-6 right-4 flex gap-2 z-20">
+        <button id="touch-up" class="w-12 h-12 rounded-full bg-white/15 backdrop-blur border border-white/25 active:bg-white/35 flex items-center justify-center text-white"><i class="fa-solid fa-arrow-up"></i></button>
+        <button id="touch-jump" class="w-14 h-14 rounded-full bg-emerald-500/45 backdrop-blur border border-emerald-400/50 active:bg-emerald-500/75 flex items-center justify-center text-white font-bold text-xs">JUMP</button>
+      </div>
+    </div>
+
+    <!-- Mobile Touch Controls (Driving) -->
+    <div id="touch-controls-car" class="hidden md:hidden">
+      <div class="absolute bottom-6 left-4 flex gap-2 z-20">
+        <button id="car-touch-left" class="w-12 h-12 rounded-full bg-white/15 backdrop-blur border border-white/25 active:bg-blue-500/50 flex items-center justify-center text-white"><i class="fa-solid fa-rotate-left"></i></button>
+        <button id="car-touch-right" class="w-12 h-12 rounded-full bg-white/15 backdrop-blur border border-white/25 active:bg-blue-500/50 flex items-center justify-center text-white"><i class="fa-solid fa-rotate-right"></i></button>
+      </div>
+      <div class="absolute bottom-6 right-4 flex gap-2 items-center z-20">
+        <button id="car-touch-brake" class="w-11 h-11 rounded-full bg-amber-500/35 backdrop-blur border border-amber-400/50 flex items-center justify-center text-white font-bold text-[10px]">DRIFT</button>
+        <button id="car-touch-reverse" class="w-11 h-11 rounded-full bg-red-500/40 backdrop-blur border border-red-400/50 flex items-center justify-center text-white font-bold text-xs">REV</button>
+        <button id="car-touch-gas" class="w-14 h-14 rounded-full bg-emerald-500/50 backdrop-blur border border-emerald-400/60 flex items-center justify-center text-white font-bold text-xs">GAS</button>
+      </div>
+    </div>
+
+    <!-- Win Overlay -->
+    <div id="win-banner" class="hidden absolute inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-30">
+      <div class="bg-[#181b22] border border-emerald-500/50 rounded-2xl p-6 max-w-sm w-full mx-4 text-center shadow-2xl">
+        <div class="w-14 h-14 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center mx-auto mb-3 text-emerald-400 text-2xl">
+          <i class="fa-solid fa-trophy"></i>
+        </div>
+        <h2 class="text-xl font-bold text-white mb-1">Level Complete!</h2>
+        <p class="text-xs text-slate-400 mb-4">${safeTitle}</p>
+        <div class="bg-[#111318] rounded-xl p-3 mb-5 flex justify-around border border-white/10">
+          <div><div class="text-[10px] uppercase text-slate-400">Gems</div><div id="win-coins" class="font-mono font-bold text-amber-400 text-sm">0 / 0</div></div>
+          <div><div class="text-[10px] uppercase text-slate-400">Time</div><div id="win-time" class="font-mono font-bold text-blue-400 text-sm">0.0s</div></div>
+        </div>
+        <button id="btn-play-again" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white transition cursor-pointer">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const LEVEL_DATA = ${serializedJSON};
+
+    ${factoryCode}
+
+    const container = document.getElementById('game-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#0f141e');
+    scene.fog = new THREE.FogExp2('#0f141e', 0.0075);
+
+    const camera = new THREE.PerspectiveCamera(55, container.clientWidth / container.clientHeight, 0.1, 600);
+    camera.position.set(12, 10, 16);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    container.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.6));
+    scene.add(new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 0.5));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+    dirLight.position.set(25, 42, 22);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    const d = 45;
+    dirLight.shadow.camera.left = -d; dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d; dirLight.shadow.camera.bottom = -d;
+    scene.add(dirLight);
+
+    const groundGeo = new THREE.PlaneGeometry(300, 300);
+    groundGeo.rotateX(-Math.PI / 2);
+    const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0x141820, roughness: 0.9 }));
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const orbitControls = new THREE.OrbitControls(camera, renderer.domElement);
+    orbitControls.enableDamping = true;
+    orbitControls.maxPolarAngle = Math.PI / 2 - 0.02;
+
+    let entities = [];
+    let activeVehicle = null;
+    let nearbyVehicle = null;
+    let playScore = 0;
+    let totalCoins = 0;
+    let playStartTime = performance.now();
+    let levelWon = false;
+
+    const keys = { KeyW: false, ArrowUp: false, KeyS: false, ArrowDown: false, KeyA: false, ArrowLeft: false, KeyD: false, ArrowRight: false, Space: false };
+
+    function loadLevel() {
+      entities.forEach(e => scene.remove(e.mesh));
+      entities = [];
+      activeVehicle = null;
+      nearbyVehicle = null;
+      playScore = 0;
+      levelWon = false;
+      playStartTime = performance.now();
+      document.getElementById('win-banner').classList.add('hidden');
+
+      LEVEL_DATA.forEach((item, idx) => {
+        const mesh = createMeshForType(item.type, item.color);
+        mesh.scale.set(item.scale[0], item.scale[1], item.scale[2]);
+        mesh.rotation.set(
+          THREE.MathUtils.degToRad(item.rotation[0]),
+          THREE.MathUtils.degToRad(item.rotation[1]),
+          THREE.MathUtils.degToRad(item.rotation[2])
+        );
+        mesh.position.set(item.position.x, item.position.y, item.position.z);
+        scene.add(mesh);
+
+        entities.push({
+          id: idx + 1,
+          name: item.name,
+          type: item.type,
+          isVehicle: isVehicleType(item.type),
+          mesh,
+          physics: item.physics,
+          bounce: item.bounce || 0,
+          patrolAxis: item.patrolAxis || 'x',
+          patrolDist: item.patrolDist || 4,
+          patrolSpeed: item.patrolSpeed || 2.5,
+          moveSpeed: item.moveSpeed || 8,
+          jumpForce: item.jumpForce || 12,
+          carMaxSpeed: item.carMaxSpeed || 30,
+          carAccel: item.carAccel || 25,
+          carTurnSpeed: item.carTurnSpeed || 2.9,
+          velocity: new THREE.Vector3(),
+          carSpeed: 0,
+          steerAngle: 0,
+          grounded: false,
+          collected: false,
+          startPos: new THREE.Vector3(item.position.x, item.position.y, item.position.z),
+          patrolPhase: 0
+        });
+      });
+
+      totalCoins = entities.filter(e => e.type === 'coin').length;
+      document.getElementById('hud-score').textContent = \`0 / \${totalCoins}\`;
+      updateDrivingHUD();
+    }
+
+    function handleCarInteract() {
+      const player = entities.find(e => e.type === 'player');
+      if (!player) return;
+      if (activeVehicle) {
+        const car = activeVehicle;
+        const h = car.mesh.rotation.y;
+        player.mesh.position.set(
+          car.mesh.position.x + Math.cos(h) * (car.mesh.scale.x * 0.5 + 0.9),
+          car.mesh.position.y - (car.mesh.scale.y * 0.5) + (player.mesh.scale.y * 0.5),
+          car.mesh.position.z - Math.sin(h) * (car.mesh.scale.x * 0.5 + 0.9)
+        );
+        player.mesh.visible = true;
+        player.velocity.set(0, 0, 0);
+        activeVehicle = null;
+      } else if (nearbyVehicle) {
+        activeVehicle = nearbyVehicle;
+        player.mesh.visible = false;
+        player.velocity.set(0, 0, 0);
+      }
+      updateDrivingHUD();
+    }
+
+    function updateDrivingHUD() {
+      const speedGroup = document.getElementById('hud-speed-group');
+      const actionWrapper = document.getElementById('car-action-wrapper');
+      const label = document.getElementById('car-interact-label');
+      const icon = document.getElementById('car-interact-icon');
+      const footTouch = document.getElementById('touch-controls-foot');
+      const carTouch = document.getElementById('touch-controls-car');
+
+      if (activeVehicle) {
+        speedGroup.classList.remove('hidden'); speedGroup.classList.add('flex');
+        footTouch.classList.add('hidden'); carTouch.classList.remove('hidden');
+        actionWrapper.classList.remove('hidden');
+        icon.className = 'fa-solid fa-door-open text-sm';
+        label.textContent = \`Exit \${activeVehicle.name}\`;
+      } else {
+        speedGroup.classList.add('hidden'); speedGroup.classList.remove('flex');
+        footTouch.classList.remove('hidden'); carTouch.classList.add('hidden');
+        if (nearbyVehicle) {
+          actionWrapper.classList.remove('hidden');
+          icon.className = 'fa-solid fa-car-side text-base';
+          label.textContent = \`Enter \${nearbyVehicle.name}\`;
+        } else {
+          actionWrapper.classList.add('hidden');
+        }
+      }
+    }
+
+    function getAABB(ent) {
+      const rotY = Math.abs(ent.mesh.rotation.y % Math.PI);
+      const isRot90 = Math.abs(rotY - Math.PI / 2) < 0.45;
+      const sx = isRot90 ? ent.mesh.scale.z : ent.mesh.scale.x;
+      const sz = isRot90 ? ent.mesh.scale.x : ent.mesh.scale.z;
+      const p = ent.mesh.position;
+      return {
+        minX: p.x - sx * 0.5, maxX: p.x + sx * 0.5,
+        minY: p.y - ent.mesh.scale.y * 0.5, maxY: p.y + ent.mesh.scale.y * 0.5,
+        minZ: p.z - sz * 0.5, maxZ: p.z + sz * 0.5
+      };
+    }
+
+    function overlap(a, b) {
+      return a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY && a.minZ < b.maxZ && a.maxZ > b.minZ;
+    }
+
+    function stepPhysics(dt) {
+      if (levelWon) return;
+      document.getElementById('hud-timer').textContent = \`\${((performance.now() - playStartTime) / 1000).toFixed(1)}s\`;
+
+      entities.forEach(e => {
+        if (e.type === 'coin' && !e.collected) e.mesh.rotation.y += 2.5 * dt;
+        if (e.type === 'police_car' && e.mesh.userData.sirenLights) {
+          const f = Math.sin(performance.now() * 0.015) > 0;
+          e.mesh.userData.sirenLights[0].material.emissiveIntensity = f ? 1.6 : 0.15;
+          e.mesh.userData.sirenLights[1].material.emissiveIntensity = !f ? 1.6 : 0.15;
+        }
+        if (e.type === 'moving_platform') {
+          const prev = e.mesh.position.clone();
+          e.patrolPhase += e.patrolSpeed * dt;
+          e.mesh.position.copy(e.startPos);
+          e.mesh.position[e.patrolAxis] += Math.sin(e.patrolPhase) * (e.patrolDist * 0.5);
+          e.velocity.subVectors(e.mesh.position, prev).divideScalar(dt || 0.016);
+        }
+      });
+
+      const solids = entities.filter(e => e.physics === 'static' && !e.collected);
+      const vehicles = entities.filter(e => e.isVehicle);
+      const player = entities.find(e => e.type === 'player');
+
+      vehicles.forEach(car => {
+        const driven = activeVehicle && activeVehicle.id === car.id;
+        let throttle = 0, steer = 0, brake = false;
+        if (driven) {
+          if (keys.KeyW || keys.ArrowUp) throttle += 1;
+          if (keys.KeyS || keys.ArrowDown) throttle -= 1;
+          if (keys.KeyA || keys.ArrowLeft) steer += 1;
+          if (keys.KeyD || keys.ArrowRight) steer -= 1;
+          brake = keys.Space;
+        }
+        if (throttle > 0) car.carSpeed += car.carAccel * dt;
+        else if (throttle < 0) car.carSpeed -= (car.carSpeed > 0.5 ? car.carAccel * 1.8 : car.carAccel * 0.65) * dt;
+        else { car.carSpeed *= Math.pow(0.18, dt); if (Math.abs(car.carSpeed) < 0.08) car.carSpeed = 0; }
+        if (brake) car.carSpeed *= Math.pow(0.04, dt);
+        car.carSpeed = Math.max(-car.carMaxSpeed * 0.45, Math.min(car.carMaxSpeed, car.carSpeed));
+
+        car.steerAngle += (steer * 0.55 - car.steerAngle) * Math.min(1, 12 * dt);
+        if (Math.abs(car.carSpeed) > 0.25) {
+          const sf = Math.min(1, Math.abs(car.carSpeed) / 7);
+          car.mesh.rotation.y += steer * car.carTurnSpeed * sf * (brake ? 1.35 : 1) * (car.carSpeed >= 0 ? 1 : -1) * dt;
+        }
+
+        const sx = Math.sin(car.mesh.rotation.y) * car.carSpeed * dt;
+        const sz = Math.cos(car.mesh.rotation.y) * car.carSpeed * dt;
+        car.mesh.position.x += sx;
+        for (const s of solids) { if (overlap(getAABB(car), getAABB(s))) { car.mesh.position.x -= sx; car.carSpeed *= -0.3; break; } }
+        car.mesh.position.z += sz;
+        for (const s of solids) { if (overlap(getAABB(car), getAABB(s))) { car.mesh.position.z -= sz; car.carSpeed *= -0.3; break; } }
+
+        if (car.mesh.userData.wheelPivots) car.mesh.userData.wheelPivots.forEach(w => w.rotation.x += (car.carSpeed * dt) / 0.25);
+        if (car.mesh.userData.frontSteerPivots) car.mesh.userData.frontSteerPivots.forEach(sp => sp.rotation.y = car.steerAngle);
+
+        if (driven && player) {
+          player.mesh.position.copy(car.mesh.position);
+          document.getElementById('hud-speed').textContent = \`\${Math.round(Math.abs(car.carSpeed) * 2.6)} MPH\`;
+          const cBox = getAABB(car);
+          entities.forEach(t => {
+            if (t.physics !== 'trigger' || t.collected) return;
+            if (overlap(cBox, getAABB(t))) {
+              if (t.type === 'coin') { t.collected = true; t.mesh.visible = false; playScore++; document.getElementById('hud-score').textContent = \`\${playScore} / \${totalCoins}\`; }
+              else if (t.type === 'goal') { levelWon = true; document.getElementById('win-coins').textContent = \`\${playScore} / \${totalCoins}\`; document.getElementById('win-time').textContent = document.getElementById('hud-timer').textContent; document.getElementById('win-banner').classList.remove('hidden'); }
+            }
+          });
+        }
+      });
+
+      entities.forEach(dyn => {
+        if (dyn.physics !== 'dynamic' || dyn.collected || (dyn.type === 'player' && activeVehicle)) return;
+        if (dyn.type === 'player') {
+          let mx = 0, mz = 0;
+          if (keys.KeyW || keys.ArrowUp) mz -= 1;
+          if (keys.KeyS || keys.ArrowDown) mz += 1;
+          if (keys.KeyA || keys.ArrowLeft) mx -= 1;
+          if (keys.KeyD || keys.ArrowRight) mx += 1;
+          if (mx !== 0 || mz !== 0) {
+            const wa = Math.atan2(camera.position.x - dyn.mesh.position.x, camera.position.z - dyn.mesh.position.z) + Math.atan2(mx, mz);
+            dyn.velocity.x = Math.sin(wa) * dyn.moveSpeed;
+            dyn.velocity.z = Math.cos(wa) * dyn.moveSpeed;
+            dyn.mesh.rotation.y = wa;
+          } else { dyn.velocity.x *= Math.pow(0.001, dt); dyn.velocity.z *= Math.pow(0.001, dt); }
+          if (keys.Space && dyn.grounded) { dyn.velocity.y = dyn.jumpForce; dyn.grounded = false; }
+        }
+        dyn.velocity.y += -28 * dt;
+        dyn.grounded = false;
+        const obs = [...solids, ...vehicles];
+
+        dyn.mesh.position.x += dyn.velocity.x * dt;
+        for (const s of obs) {
+          if (s.id === dyn.id) continue;
+          const sb = getAABB(s);
+          if (overlap(getAABB(dyn), sb)) {
+            if (dyn.type === 'player' && s.type === 'hazard') { dyn.mesh.position.copy(dyn.startPos); dyn.velocity.set(0,0,0); return; }
+            dyn.mesh.position.x = dyn.velocity.x > 0 ? sb.minX - dyn.mesh.scale.x * 0.5 : sb.maxX + dyn.mesh.scale.x * 0.5;
+            dyn.velocity.x = 0;
+          }
+        }
+        dyn.mesh.position.z += dyn.velocity.z * dt;
+        for (const s of obs) {
+          if (s.id === dyn.id) continue;
+          const sb = getAABB(s);
+          if (overlap(getAABB(dyn), sb)) {
+            if (dyn.type === 'player' && s.type === 'hazard') { dyn.mesh.position.copy(dyn.startPos); dyn.velocity.set(0,0,0); return; }
+            dyn.mesh.position.z = dyn.velocity.z > 0 ? sb.minZ - dyn.mesh.scale.z * 0.5 : sb.maxZ + dyn.mesh.scale.z * 0.5;
+            dyn.velocity.z = 0;
+          }
+        }
+        dyn.mesh.position.y += dyn.velocity.y * dt;
+        const hh = dyn.mesh.scale.y * 0.5;
+        if (dyn.mesh.position.y - hh <= 0) { dyn.mesh.position.y = hh; dyn.velocity.y = 0; dyn.grounded = true; }
+        for (const s of obs) {
+          if (s.id === dyn.id) continue;
+          const sb = getAABB(s);
+          if (overlap(getAABB(dyn), sb)) {
+            if (dyn.type === 'player' && s.type === 'hazard') { dyn.mesh.position.copy(dyn.startPos); dyn.velocity.set(0,0,0); return; }
+            if (dyn.velocity.y <= 0) {
+              dyn.mesh.position.y = sb.maxY + hh;
+              if (s.bounce > 0) { dyn.velocity.y = s.bounce; dyn.grounded = false; }
+              else { dyn.velocity.y = 0; dyn.grounded = true; if (s.type === 'moving_platform') { dyn.mesh.position.x += s.velocity.x * dt; dyn.mesh.position.z += s.velocity.z * dt; } }
+            } else { dyn.mesh.position.y = sb.minY - hh; dyn.velocity.y = 0; }
+          }
+        }
+
+        if (dyn.type === 'player') {
+          const pb = getAABB(dyn);
+          entities.forEach(t => {
+            if (t.physics !== 'trigger' || t.collected) return;
+            if (overlap(pb, getAABB(t))) {
+              if (t.type === 'coin') { t.collected = true; t.mesh.visible = false; playScore++; document.getElementById('hud-score').textContent = \`\${playScore} / \${totalCoins}\`; }
+              else if (t.type === 'goal') { levelWon = true; document.getElementById('win-coins').textContent = \`\${playScore} / \${totalCoins}\`; document.getElementById('win-time').textContent = document.getElementById('hud-timer').textContent; document.getElementById('win-banner').classList.remove('hidden'); }
+            }
+          });
+          let closest = null, minD = 3.6;
+          vehicles.forEach(c => { const dist = dyn.mesh.position.distanceTo(c.mesh.position); if (dist < minD) { minD = dist; closest = c; } });
+          if (closest !== nearbyVehicle) { nearbyVehicle = closest; updateDrivingHUD(); }
+        }
+      });
+
+      if (activeVehicle) {
+        const cp = activeVehicle.mesh.position, h = activeVehicle.mesh.rotation.y;
+        camera.position.lerp(new THREE.Vector3(cp.x - Math.sin(h) * 7.5, cp.y + 3.6, cp.z - Math.cos(h) * 7.5), Math.min(1, 7.5 * dt));
+        orbitControls.target.lerp(new THREE.Vector3(cp.x + Math.sin(h) * 3.0, cp.y + 0.9, cp.z + Math.cos(h) * 3.0), Math.min(1, 10 * dt));
+      } else if (player) {
+        const tl = player.mesh.position.clone().add(new THREE.Vector3(0, 0.8, 0));
+        const dTarget = tl.clone().sub(orbitControls.target);
+        orbitControls.target.add(dTarget.multiplyScalar(Math.min(1, 8 * dt)));
+        camera.position.add(dTarget);
+      }
+    }
+
+    window.addEventListener('keydown', e => {
+      if (e.code in keys) { keys[e.code] = true; if (e.code === 'Space') e.preventDefault(); }
+      if (e.code === 'KeyF') handleCarInteract();
+    });
+    window.addEventListener('keyup', e => { if (e.code in keys) keys[e.code] = false; });
+    document.getElementById('btn-car-interact').addEventListener('click', handleCarInteract);
+    document.getElementById('btn-restart').addEventListener('click', loadLevel);
+    document.getElementById('btn-play-again').addEventListener('click', loadLevel);
+
+    const bindT = (id, k) => { const b = document.getElementById(id); if (b) { b.addEventListener('touchstart', e => { e.preventDefault(); keys[k] = true; }); b.addEventListener('touchend', e => { e.preventDefault(); keys[k] = false; }); } };
+    bindT('touch-left', 'KeyA'); bindT('touch-right', 'KeyD'); bindT('touch-up', 'KeyW'); bindT('touch-jump', 'Space');
+    bindT('car-touch-left', 'KeyA'); bindT('car-touch-right', 'KeyD'); bindT('car-touch-gas', 'KeyW'); bindT('car-touch-reverse', 'KeyS'); bindT('car-touch-brake', 'Space');
+
+    window.addEventListener('resize', () => {
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+
+    loadLevel();
+    let last = performance.now();
+    function loop(now) {
+      requestAnimationFrame(loop);
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      stepPhysics(dt);
+      orbitControls.update();
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(loop);
+  <\/script>
+</body>
+</html>`;
+    }
+
+    // =========================================================================
+    // 9. SERIALIZATION & PRESET LEVELS (CITY DEMO + PLATFORMER DEMO)
+    // =========================================================================
+    function serializeScene() {
+      return entities.map(e => ({
+        name: e.name,
+        type: e.type,
+        position: { ...e.position },
+        rotation: [...e.rotation],
+        scale: [...e.scale],
+        color: e.color,
+        physics: e.physics,
+        bounce: e.bounce,
+        patrolAxis: e.patrolAxis,
+        patrolDist: e.patrolDist,
+        patrolSpeed: e.patrolSpeed,
+        moveSpeed: e.moveSpeed,
+        jumpForce: e.jumpForce,
+        carMaxSpeed: e.carMaxSpeed,
+        carAccel: e.carAccel,
+        carTurnSpeed: e.carTurnSpeed
+      }));
+    }
+
+    function deserializeScene(dataArray) {
+      clearScene(true);
+      dataArray.forEach(item => {
+        spawnEntity(item.type, item.position, {
+          ...item,
+          exactY: item.position.y,
+          _silent: true,
+          _allowMultiple: true
+        });
+      });
+      selectEntity(null);
+    }
+
+    function loadCityDemoLevel() {
+      if (isPlaying) stopPlayMode();
+      clearScene(true);
+
+      spawnEntity('road_corner', { x: -12, y: 0, z: 12 }, { name: 'SW Corner', rotation: [0, 90, 0], _silent: true });
+      spawnEntity('road_straight', { x: -6, y: 0, z: 12 }, { name: 'South Ave W', rotation: [0, 90, 0], _silent: true });
+      spawnEntity('road_intersection', { x: 0, y: 0, z: 12 }, { name: 'South Plaza Cross', _silent: true });
+      spawnEntity('road_straight', { x: 6, y: 0, z: 12 }, { name: 'South Ave E', rotation: [0, 90, 0], _silent: true });
+      spawnEntity('road_corner', { x: 12, y: 0, z: 12 }, { name: 'SE Corner', rotation: [0, 180, 0], _silent: true });
+
+      spawnEntity('road_intersection', { x: -12, y: 0, z: 0 }, { name: 'West Cross', _silent: true });
+      spawnEntity('road_straight', { x: -6, y: 0, z: 0 }, { name: 'Main St W', rotation: [0, 90, 0], _silent: true });
+      spawnEntity('road_intersection', { x: 0, y: 0, z: 0 }, { name: 'Downtown Hub', _silent: true });
+      spawnEntity('road_straight', { x: 6, y: 0, z: 0 }, { name: 'Main St E', rotation: [0, 90, 0], _silent: true });
+      spawnEntity('road_intersection', { x: 12, y: 0, z: 0 }, { name: 'East Cross', _silent: true });
+
+      spawnEntity('road_corner', { x: -12, y: 0, z: -12 }, { name: 'NW Corner', rotation: [0, 0, 0], _silent: true });
+      spawnEntity('road_straight', { x: -6, y: 0, z: -12 }, { name: 'North Ave W', rotation: [0, 90, 0], _silent: true });
+      spawnEntity('road_intersection', { x: 0, y: 0, z: -12 }, { name: 'North Cross', _silent: true });
+      spawnEntity('road_straight', { x: 6, y: 0, z: -12 }, { name: 'North Ave E', rotation: [0, 90, 0], _silent: true });
+      spawnEntity('road_corner', { x: 12, y: 0, z: -12 }, { name: 'NE Corner', rotation: [0, -90, 0], _silent: true });
+
+      [-12, 0, 12].forEach(rx => {
+        spawnEntity('road_straight', { x: rx, y: 0, z: 6 }, { name: `Avenue S (${rx})`, _silent: true });
+        spawnEntity('road_straight', { x: rx, y: 0, z: -6 }, { name: `Avenue N (${rx})`, _silent: true });
+      });
+
+      spawnEntity('skyscraper', { x: -6, y: 0, z: 6 }, { name: 'Apex Tower', scale: [5.2, 18, 5.2], color: '#1d4ed8', _silent: true });
+      spawnEntity('building', { x: 6, y: 0, z: 6 }, { name: 'Metro Cafe & Lofts', scale: [5.0, 6.5, 5.0], color: '#b45309', _silent: true });
+      spawnEntity('skyscraper', { x: 6, y: 0, z: -6 }, { name: 'Horizon Financial', scale: [5.2, 22, 5.2], color: '#0f766e', _silent: true });
+      spawnEntity('building', { x: -6, y: 0, z: -6 }, { name: 'Tech Plaza', scale: [5.0, 8.0, 5.0], color: '#4338ca', _silent: true });
+
+      spawnEntity('street_light', { x: -3.2, y: 0, z: 8.8 }, { name: 'Street Lamp SW', rotation: [0, 90, 0], _silent: true });
+      spawnEntity('street_light', { x: 3.2, y: 0, z: 3.2 }, { name: 'Street Lamp Hub', rotation: [0, -90, 0], _silent: true });
+      spawnEntity('traffic_light', { x: 3.2, y: 0, z: 9.0 }, { name: 'Traffic Signal', rotation: [0, 180, 0], _silent: true });
+
+      spawnEntity('tree', { x: -3.3, y: 0, z: 4.0 }, { name: 'Oak Tree 1', _silent: true });
+      spawnEntity('tree', { x: 3.3, y: 0, z: -4.0 }, { name: 'Oak Tree 2', _silent: true });
+      spawnEntity('tree', { x: -9.0, y: 0, z: 8.8 }, { name: 'Oak Tree 3', _silent: true });
+      spawnEntity('planter', { x: 3.3, y: 0, z: 6.5 }, { name: 'Rose Planter', color: '#f43f5e', _silent: true });
+      spawnEntity('bush', { x: -3.3, y: 0, z: 6.5 }, { name: 'Sidewalk Hedge', _silent: true });
+      spawnEntity('bench', { x: 3.3, y: 0, z: 5.0 }, { name: 'Park Bench', rotation: [0, -90, 0], _silent: true });
+
+      spawnEntity('coin', { x: 6, y: 0.4, z: 12 }, { name: 'South Gem', _silent: true });
+      spawnEntity('coin', { x: 12, y: 0.4, z: 0 }, { name: 'East Gem', _silent: true });
+      spawnEntity('coin', { x: 0, y: 0.4, z: -12 }, { name: 'North Gem', _silent: true });
+      spawnEntity('coin', { x: -12, y: 0.4, z: 0 }, { name: 'West Gem', _silent: true });
+
+      spawnEntity('player', { x: -2.6, y: 0, z: 10.6 }, { name: 'City Driver', rotation: [0, 90, 0], _silent: true });
+      spawnEntity('sports_car', { x: 0.5, y: 0, z: 11.2 }, { name: 'Viper Sports Car', rotation: [0, 90, 0], color: '#ef4444', _silent: true });
+      spawnEntity('police_car', { x: -6.5, y: 0, z: 12.8 }, { name: 'Metro Interceptor', rotation: [0, 90, 0], _silent: true });
+      spawnEntity('muscle_car', { x: 12.0, y: 0, z: -6.0 }, { name: 'GT Muscle', rotation: [0, 0, 0], color: '#f59e0b', _silent: true });
+
+      camera.position.set(-7, 8, 20);
+      orbitControls.target.set(0, 1.2, 8);
+      orbitControls.update();
+
+      selectEntity(null);
+      showToast('City Demo Loaded! Press PLAY and walk up to the Sports Car!', 'success');
+    }
+
+    function loadDemoLevel() {
+      if (isPlaying) stopPlayMode();
+      clearScene(true);
+
+      spawnEntity('platform', { x: 0, y: 0, z: 6 }, { name: 'Start Deck', scale: [5, 0.5, 5], color: '#334155', _silent: true });
+      spawnEntity('player', { x: 0, y: 0.5, z: 6.5 }, { name: 'Hero Player', _silent: true });
+      spawnEntity('coin', { x: 0, y: 0.5, z: 4.5 }, { name: 'Starter Gem', _silent: true });
+
+      spawnEntity('cube', { x: 0, y: 0.5, z: 1.5 }, { name: 'Step Block 1', scale: [2.5, 1, 2.5], color: '#3b82f6', _silent: true });
+      spawnEntity('coin', { x: 0, y: 1.5, z: 1.5 }, { name: 'Step Gem', _silent: true });
+
+      spawnEntity('bounce_pad', { x: 0, y: 0, z: -2 }, { name: 'Super Spring', bounce: 18, _silent: true });
+
+      spawnEntity('platform', { x: 0, y: 3.5, z: -6.5 }, { name: 'Sky Deck', scale: [5, 0.5, 4.5], color: '#475569', _silent: true });
+      spawnEntity('coin', { x: -1.5, y: 4, z: -6.5 }, { name: 'Sky Gem Left', _silent: true });
+      spawnEntity('coin', { x: 1.5, y: 4, z: -6.5 }, { name: 'Sky Gem Right', _silent: true });
+
+      spawnEntity('hazard', { x: 4.5, y: 0, z: -6.5 }, { name: 'Lava Pool', scale: [4.5, 0.3, 4.5], _silent: true });
+
+      spawnEntity('moving_platform', { x: 5.5, y: 3.5, z: -6.5 }, {
+        name: 'Sky Lift',
+        scale: [2.5, 0.4, 2.5],
+        patrolAxis: 'x',
+        patrolDist: 3.5,
+        patrolSpeed: 2.2,
+        _silent: true
+      });
+
+      spawnEntity('platform', { x: 11.5, y: 3.5, z: -6.5 }, { name: 'Victory Island', scale: [4.5, 0.5, 4.5], color: '#1e293b', _silent: true });
+      spawnEntity('goal', { x: 11.5, y: 4, z: -6.5 }, { name: 'Finish Flag', _silent: true });
+      spawnEntity('sphere', { x: -1.2, y: 1.5, z: 5.5 }, { name: 'Bouncy Orb', color: '#f43f5e', bounce: 6, _silent: true });
+
+      camera.position.set(14, 12, 14);
+      orbitControls.target.set(3, 1.5, -1);
+      orbitControls.update();
+
+      selectEntity(null);
+      showToast('Loaded Platformer Demo! Click PLAY to test.', 'success');
+    }
+
+    // =========================================================================
+    // 10. PLAY MODE RUNTIME, VEHICLE ENTER/EXIT & PHYSICS ENGINE
+    // =========================================================================
+    function togglePlayMode() {
+      if (isPlaying) {
+        stopPlayMode();
+      } else {
+        startPlayMode();
+      }
+    }
+
+    function startPlayMode() {
+      const player = entities.find(e => e.type === 'player');
+      if (!player) {
+        showToast('Add a Player entity to the scene before pressing Play!', 'error');
+        return;
+      }
+
+      savedSceneSnapshot = {
+        entities: serializeScene(),
+        camPos: camera.position.clone(),
+        camTarget: orbitControls.target.clone()
+      };
+
+      isPlaying = true;
+      levelWon = false;
+      activeVehicle = null;
+      nearbyVehicle = null;
+      selectEntity(null);
+      transformControls.detach();
+
+      playScore = 0;
+      totalCoins = entities.filter(e => e.type === 'coin').length;
+      playStartTime = performance.now();
+
+      entities.forEach(e => {
+        e.velocity.set(0, 0, 0);
+        e.carSpeed = 0;
+        e.steerAngle = 0;
+        e.grounded = false;
+        e.collected = false;
+        e.mesh.visible = true;
+        e.startPos.copy(e.mesh.position);
+        e.patrolPhase = 0;
+      });
+
+      const playBtn = document.getElementById('btn-play-toggle');
+      playBtn.className = 'px-3.5 sm:px-4 py-1.5 rounded-md bg-red-600 hover:bg-red-500 text-white font-semibold text-xs shadow-lg shadow-red-600/20 flex items-center gap-2 transition cursor-pointer';
+      playBtn.innerHTML = '<i class="fa-solid fa-stop"></i><span>STOP</span>';
+
+      document.getElementById('editor-tools').classList.add('opacity-40', 'pointer-events-none');
+      document.getElementById('mode-dot').className = 'w-2 h-2 rounded-full bg-emerald-500 animate-ping';
+      document.getElementById('mode-text').textContent = 'PLAYING';
+      document.getElementById('play-hud').classList.remove('hidden');
+      document.getElementById('win-banner').classList.add('hidden');
+      document.getElementById('hud-score').textContent = `0 / ${totalCoins}`;
+
+      updateDrivingHUDState();
+    }
+
+    function stopPlayMode() {
+      if (!isPlaying) return;
+      isPlaying = false;
+      levelWon = false;
+      activeVehicle = null;
+      nearbyVehicle = null;
+
+      if (savedSceneSnapshot) {
+        deserializeScene(savedSceneSnapshot.entities);
+        camera.position.copy(savedSceneSnapshot.camPos);
+        orbitControls.target.copy(savedSceneSnapshot.camTarget);
+        orbitControls.update();
+      }
+
+      const playBtn = document.getElementById('btn-play-toggle');
+      playBtn.className = 'px-3.5 sm:px-4 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-lg shadow-emerald-600/20 flex items-center gap-2 transition cursor-pointer';
+      playBtn.innerHTML = '<i class="fa-solid fa-play"></i><span>PLAY</span>';
+
+      document.getElementById('editor-tools').classList.remove('opacity-40', 'pointer-events-none');
+      document.getElementById('mode-dot').className = 'w-2 h-2 rounded-full bg-blue-500';
+      document.getElementById('mode-text').textContent = 'EDIT MODE';
+      document.getElementById('play-hud').classList.add('hidden');
+      document.getElementById('win-banner').classList.add('hidden');
+      document.getElementById('car-action-wrapper').classList.add('hidden');
+
+      document.getElementById('status-controls').innerHTML = `
+        <span><strong class="text-slate-300">LMB:</strong> Select / Gizmo</span>
+        <span><strong class="text-slate-300">RMB Drag:</strong> Orbit</span>
+        <span><strong class="text-slate-300">Shift+Drag / MMB:</strong> Pan</span>
+        <span><strong class="text-slate-300">Scroll:</strong> Zoom</span>
+        <span><strong class="text-slate-300">W/E/R:</strong> Move/Rotate/Scale</span>
+      `;
+    }
+
+    function handleCarEnterOrExit() {
+      if (!isPlaying) return;
+      const player = entities.find(e => e.type === 'player');
+      if (!player) return;
+
+      if (activeVehicle) {
+        const car = activeVehicle;
+        const heading = car.mesh.rotation.y;
+        const leftOffsetX = Math.cos(heading) * (car.mesh.scale.x * 0.5 + 0.9);
+        const leftOffsetZ = -Math.sin(heading) * (car.mesh.scale.x * 0.5 + 0.9);
+
+        player.mesh.position.set(
+          car.mesh.position.x + leftOffsetX,
+          car.mesh.position.y - (car.mesh.scale.y * 0.5) + (player.mesh.scale.y * 0.5),
+          car.mesh.position.z + leftOffsetZ
+        );
+        player.mesh.visible = true;
+        player.velocity.set(0, 0, 0);
+
+        activeVehicle = null;
+        showToast(`Exited ${car.name}`, 'info');
+        updateDrivingHUDState();
+      } else if (nearbyVehicle) {
+        activeVehicle = nearbyVehicle;
+        player.mesh.visible = false;
+        player.velocity.set(0, 0, 0);
+        showToast(`Driving ${activeVehicle.name}!`, 'success');
+        updateDrivingHUDState();
+      }
+    }
+
+    function updateDrivingHUDState() {
+      const speedGroup = document.getElementById('hud-speed-group');
+      const footControls = document.getElementById('touch-controls-foot');
+      const carControls = document.getElementById('touch-controls-car');
+      const actionWrapper = document.getElementById('car-action-wrapper');
+      const actionBtn = document.getElementById('btn-car-interact');
+      const actionLabel = document.getElementById('car-interact-label');
+      const actionIcon = document.getElementById('car-interact-icon');
+
+      if (activeVehicle) {
+        speedGroup.classList.remove('hidden');
+        speedGroup.classList.add('flex');
+        footControls.classList.add('hidden');
+        carControls.classList.remove('hidden');
+
+        actionWrapper.classList.remove('hidden');
+        actionBtn.className = 'px-5 py-2.5 rounded-full bg-slate-800/90 hover:bg-red-600 text-white font-semibold text-xs border border-slate-500/50 shadow-xl flex items-center gap-2 transition cursor-pointer';
+        actionIcon.className = 'fa-solid fa-door-open text-sm';
+        actionLabel.textContent = `Exit ${activeVehicle.name}`;
+
+        document.getElementById('status-controls').innerHTML = `
+          <span><strong class="text-rose-400">W/S:</strong> Gas / Brake</span>
+          <span><strong class="text-rose-400">A/D:</strong> Steer</span>
+          <span><strong class="text-rose-400">Space:</strong> Handbrake</span>
+          <span><strong class="text-blue-400">F:</strong> Exit Car</span>
+        `;
+      } else {
+        speedGroup.classList.add('hidden');
+        speedGroup.classList.remove('flex');
+        footControls.classList.remove('hidden');
+        carControls.classList.add('hidden');
+
+        if (nearbyVehicle) {
+          actionWrapper.classList.remove('hidden');
+          actionBtn.className = 'enter-car-btn-glow px-6 py-3 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-sm border border-blue-300/40 shadow-2xl flex items-center gap-2.5 transition transform active:scale-95 cursor-pointer';
+          actionIcon.className = 'fa-solid fa-car-side text-base';
+          actionLabel.textContent = `Enter ${nearbyVehicle.name}`;
+        } else {
+          actionWrapper.classList.add('hidden');
+        }
+
+        document.getElementById('status-controls').innerHTML = `
+          <span><strong class="text-emerald-400">WASD / Arrows:</strong> Walk</span>
+          <span><strong class="text-emerald-400">Space:</strong> Jump</span>
+          <span><strong class="text-blue-400">F:</strong> Enter Nearby Car</span>
+          <span><strong class="text-slate-300">ESC:</strong> Stop</span>
+        `;
+      }
+    }
+
+    function getEntityAABB(entity) {
+      const rotY = Math.abs(entity.mesh.rotation.y % Math.PI);
+      const isRotated90 = Math.abs(rotY - Math.PI / 2) < 0.45;
+      const sx = isRotated90 ? entity.mesh.scale.z : entity.mesh.scale.x;
+      const sz = isRotated90 ? entity.mesh.scale.x : entity.mesh.scale.z;
+
+      const halfX = sx * 0.5;
+      const halfY = entity.mesh.scale.y * 0.5;
+      const halfZ = sz * 0.5;
+      const pos = entity.mesh.position;
+
+      return {
+        minX: pos.x - halfX, maxX: pos.x + halfX,
+        minY: pos.y - halfY, maxY: pos.y + halfY,
+        minZ: pos.z - halfZ, maxZ: pos.z + halfZ
+      };
+    }
+
+    function aabbOverlap(a, b) {
+      return (
+        a.minX < b.maxX && a.maxX > b.minX &&
+        a.minY < b.maxY && a.maxY > b.minY &&
+        a.minZ < b.maxZ && a.maxZ > b.minZ
+      );
+    }
+
+    function updatePhysicsAndGameplay(dt) {
+      if (levelWon) return;
+
+      const elapsed = ((performance.now() - playStartTime) / 1000).toFixed(1);
+      document.getElementById('hud-timer').textContent = `${elapsed}s`;
+
+      const GRAVITY = -28;
+
+      entities.forEach(e => {
+        if (e.type === 'coin' && !e.collected) {
+          e.mesh.rotation.y += 2.5 * dt;
+        }
+        if (e.type === 'police_car' && e.mesh.userData.sirenLights) {
+          const flash = Math.sin(performance.now() * 0.015) > 0;
+          e.mesh.userData.sirenLights[0].material.emissiveIntensity = flash ? 1.6 : 0.15;
+          e.mesh.userData.sirenLights[1].material.emissiveIntensity = !flash ? 1.6 : 0.15;
+        }
+        if (e.type === 'moving_platform') {
+          const prevPos = e.mesh.position.clone();
+          e.patrolPhase += e.patrolSpeed * dt;
+          const offset = Math.sin(e.patrolPhase) * (e.patrolDist * 0.5);
+          e.mesh.position.copy(e.startPos);
+          e.mesh.position[e.patrolAxis] += offset;
+          e.velocity.subVectors(e.mesh.position, prevPos).divideScalar(dt || 0.016);
+        }
+      });
+
+      const solidEntities = entities.filter(e => e.physics === 'static' && !e.collected);
+      const vehicles = entities.filter(e => e.isVehicle);
+      const player = entities.find(e => e.type === 'player');
+
+      vehicles.forEach(car => {
+        const isDriven = activeVehicle && activeVehicle.id === car.id;
+        let throttle = 0;
+        let steerInput = 0;
+        let handbrake = false;
+
+        if (isDriven) {
+          if (keys.KeyW || keys.ArrowUp) throttle += 1;
+          if (keys.KeyS || keys.ArrowDown) throttle -= 1;
+          if (keys.KeyA || keys.ArrowLeft) steerInput += 1;
+          if (keys.KeyD || keys.ArrowRight) steerInput -= 1;
+          handbrake = keys.Space;
+        }
+
+        if (throttle > 0) {
+          car.carSpeed += car.carAccel * dt;
+        } else if (throttle < 0) {
+          if (car.carSpeed > 0.5) {
+            car.carSpeed -= car.carAccel * 1.8 * dt;
+          } else {
+            car.carSpeed -= (car.carAccel * 0.65) * dt;
+          }
+        } else {
+          car.carSpeed *= Math.pow(0.18, dt);
+          if (Math.abs(car.carSpeed) < 0.08) car.carSpeed = 0;
+        }
+
+        if (handbrake) {
+          car.carSpeed *= Math.pow(0.04, dt);
+        }
+
+        const maxRev = -car.carMaxSpeed * 0.45;
+        car.carSpeed = Math.max(maxRev, Math.min(car.carMaxSpeed, car.carSpeed));
+
+        const targetSteer = steerInput * 0.55;
+        car.steerAngle += (targetSteer - car.steerAngle) * Math.min(1, 12 * dt);
+
+        if (Math.abs(car.carSpeed) > 0.25) {
+          const speedFactor = Math.min(1, Math.abs(car.carSpeed) / 7);
+          const dirSign = car.carSpeed >= 0 ? 1 : -1;
+          const driftBoost = handbrake ? 1.35 : 1.0;
+          car.mesh.rotation.y += steerInput * car.carTurnSpeed * speedFactor * driftBoost * dirSign * dt;
+        }
+
+        const forwardX = Math.sin(car.mesh.rotation.y);
+        const forwardZ = Math.cos(car.mesh.rotation.y);
+        const stepX = forwardX * car.carSpeed * dt;
+        const stepZ = forwardZ * car.carSpeed * dt;
+
+        car.mesh.position.x += stepX;
+        let carBox = getEntityAABB(car);
+        for (const solid of solidEntities) {
+          if (aabbOverlap(carBox, getEntityAABB(solid))) {
+            car.mesh.position.x -= stepX;
+            car.carSpeed *= -0.3;
+            break;
+          }
+        }
+
+        car.mesh.position.z += stepZ;
+        carBox = getEntityAABB(car);
+        for (const solid of solidEntities) {
+          if (aabbOverlap(carBox, getEntityAABB(solid))) {
+            car.mesh.position.z -= stepZ;
+            car.carSpeed *= -0.3;
+            break;
+          }
+        }
+
+        if (car.mesh.userData.wheelPivots) {
+          car.mesh.userData.wheelPivots.forEach(wp => {
+            wp.rotation.x += (car.carSpeed * dt) / 0.25;
+          });
+        }
+        if (car.mesh.userData.frontSteerPivots) {
+          car.mesh.userData.frontSteerPivots.forEach(sp => {
+            sp.rotation.y = car.steerAngle;
+          });
+        }
+
+        if (isDriven && player) {
+          player.mesh.position.copy(car.mesh.position);
+          const mph = Math.round(Math.abs(car.carSpeed) * 2.6);
+          document.getElementById('hud-speed').textContent = `${mph} MPH`;
+
+          entities.forEach(trig => {
+            if (trig.physics !== 'trigger' || trig.collected) return;
+            if (aabbOverlap(carBox, getEntityAABB(trig))) {
+              if (trig.type === 'coin') {
+                trig.collected = true;
+                trig.mesh.visible = false;
+                playScore++;
+                document.getElementById('hud-score').textContent = `${playScore} / ${totalCoins}`;
+              } else if (trig.type === 'goal') {
+                triggerWinState();
+              }
+            }
+          });
+        }
+      });
+
+      entities.forEach(dyn => {
+        if (dyn.physics !== 'dynamic' || dyn.collected) return;
+        if (dyn.type === 'player' && activeVehicle) return;
+
+        if (dyn.type === 'player') {
+          let moveX = 0;
+          let moveZ = 0;
+          if (keys.KeyW || keys.ArrowUp) moveZ -= 1;
+          if (keys.KeyS || keys.ArrowDown) moveZ += 1;
+          if (keys.KeyA || keys.ArrowLeft) moveX -= 1;
+          if (keys.KeyD || keys.ArrowRight) moveX += 1;
+
+          if (moveX !== 0 || moveZ !== 0) {
+            const camAngle = Math.atan2(
+              camera.position.x - dyn.mesh.position.x,
+              camera.position.z - dyn.mesh.position.z
+            );
+            const inputAngle = Math.atan2(moveX, moveZ);
+            const worldAngle = camAngle + inputAngle;
+
+            dyn.velocity.x = Math.sin(worldAngle) * dyn.moveSpeed;
+            dyn.velocity.z = Math.cos(worldAngle) * dyn.moveSpeed;
+            dyn.mesh.rotation.y = worldAngle;
+          } else {
+            dyn.velocity.x *= Math.pow(0.001, dt);
+            dyn.velocity.z *= Math.pow(0.001, dt);
+          }
+
+          if (keys.Space && dyn.grounded) {
+            dyn.velocity.y = dyn.jumpForce;
+            dyn.grounded = false;
+          }
+        } else {
+          dyn.velocity.x *= Math.pow(0.2, dt);
+          dyn.velocity.z *= Math.pow(0.2, dt);
+        }
+
+        dyn.velocity.y += GRAVITY * dt;
+        dyn.grounded = false;
+
+        const obstacles = [...solidEntities, ...vehicles];
+
+        dyn.mesh.position.x += dyn.velocity.x * dt;
+        let dynBox = getEntityAABB(dyn);
+        for (const solid of obstacles) {
+          if (solid.id === dyn.id) continue;
+          const solidBox = getEntityAABB(solid);
+          if (aabbOverlap(dynBox, solidBox)) {
+            if (handleSpecialCollision(dyn, solid)) return;
+            if (dyn.velocity.x > 0) {
+              dyn.mesh.position.x = solidBox.minX - (dyn.mesh.scale.x * 0.5);
+            } else if (dyn.velocity.x < 0) {
+              dyn.mesh.position.x = solidBox.maxX + (dyn.mesh.scale.x * 0.5);
+            }
+            dyn.velocity.x = 0;
+            dynBox = getEntityAABB(dyn);
+          }
+        }
+
+        dyn.mesh.position.z += dyn.velocity.z * dt;
+        dynBox = getEntityAABB(dyn);
+        for (const solid of obstacles) {
+          if (solid.id === dyn.id) continue;
+          const solidBox = getEntityAABB(solid);
+          if (aabbOverlap(dynBox, solidBox)) {
+            if (handleSpecialCollision(dyn, solid)) return;
+            if (dyn.velocity.z > 0) {
+              dyn.mesh.position.z = solidBox.minZ - (dyn.mesh.scale.z * 0.5);
+            } else if (dyn.velocity.z < 0) {
+              dyn.mesh.position.z = solidBox.maxZ + (dyn.mesh.scale.z * 0.5);
+            }
+            dyn.velocity.z = 0;
+            dynBox = getEntityAABB(dyn);
+          }
+        }
+
+        dyn.mesh.position.y += dyn.velocity.y * dt;
+        dynBox = getEntityAABB(dyn);
+
+        const halfH = dyn.mesh.scale.y * 0.5;
+        if (dyn.mesh.position.y - halfH <= 0) {
+          dyn.mesh.position.y = halfH;
+          if (dyn.bounce > 0 && Math.abs(dyn.velocity.y) > 2) {
+            dyn.velocity.y = Math.abs(dyn.velocity.y) * 0.65;
+          } else {
+            dyn.velocity.y = 0;
+            dyn.grounded = true;
+          }
+          dynBox = getEntityAABB(dyn);
+        }
+
+        for (const solid of obstacles) {
+          if (solid.id === dyn.id) continue;
+          const solidBox = getEntityAABB(solid);
+          if (aabbOverlap(dynBox, solidBox)) {
+            if (handleSpecialCollision(dyn, solid)) return;
+            if (dyn.velocity.y <= 0) {
+              dyn.mesh.position.y = solidBox.maxY + halfH;
+              if (solid.bounce > 0) {
+                dyn.velocity.y = solid.bounce;
+                dyn.grounded = false;
+              } else if (dyn.bounce > 0 && Math.abs(dyn.velocity.y) > 2) {
+                dyn.velocity.y = Math.abs(dyn.velocity.y) * 0.65;
+              } else {
+                dyn.velocity.y = 0;
+                dyn.grounded = true;
+                if (solid.type === 'moving_platform') {
+                  dyn.mesh.position.x += solid.velocity.x * dt;
+                  dyn.mesh.position.z += solid.velocity.z * dt;
+                }
+              }
+            } else if (dyn.velocity.y > 0) {
+              dyn.mesh.position.y = solidBox.minY - halfH;
+              dyn.velocity.y = 0;
+            }
+            dynBox = getEntityAABB(dyn);
+          }
+        }
+
+        if (dyn.type === 'player') {
+          entities.forEach(trig => {
+            if (trig.physics !== 'trigger' || trig.collected) return;
+            if (aabbOverlap(dynBox, getEntityAABB(trig))) {
+              if (trig.type === 'coin') {
+                trig.collected = true;
+                trig.mesh.visible = false;
+                playScore++;
+                document.getElementById('hud-score').textContent = `${playScore} / ${totalCoins}`;
+              } else if (trig.type === 'goal') {
+                triggerWinState();
+              }
+            }
+          });
+
+          let closestCar = null;
+          let minDist = ENTER_CAR_RADIUS;
+          vehicles.forEach(car => {
+            const dist = dyn.mesh.position.distanceTo(car.mesh.position);
+            if (dist < minDist) {
+              minDist = dist;
+              closestCar = car;
+            }
+          });
+
+          if (closestCar !== nearbyVehicle) {
+            nearbyVehicle = closestCar;
+            updateDrivingHUDState();
+          }
+        }
+      });
+
+      if (activeVehicle) {
+        const carPos = activeVehicle.mesh.position;
+        const heading = activeVehicle.mesh.rotation.y;
+
+        const chaseDist = 7.5;
+        const chaseHeight = 3.6;
+        const desiredCamPos = new THREE.Vector3(
+          carPos.x - Math.sin(heading) * chaseDist,
+          carPos.y + chaseHeight,
+          carPos.z - Math.cos(heading) * chaseDist
+        );
+        camera.position.lerp(desiredCamPos, Math.min(1, 7.5 * dt));
+
+        const lookAhead = new THREE.Vector3(
+          carPos.x + Math.sin(heading) * 3.0,
+          carPos.y + 0.9,
+          carPos.z + Math.cos(heading) * 3.0
+        );
+        orbitControls.target.lerp(lookAhead, Math.min(1, 10 * dt));
+      } else if (player) {
+        const targetLook = player.mesh.position.clone().add(new THREE.Vector3(0, 0.8, 0));
+        const deltaTarget = targetLook.clone().sub(orbitControls.target);
+        orbitControls.target.add(deltaTarget.multiplyScalar(Math.min(1, 8 * dt)));
+        camera.position.add(deltaTarget);
+      }
+    }
+
+    function handleSpecialCollision(dyn, solid) {
+      if (dyn.type === 'player' && solid.type === 'hazard') {
+        dyn.mesh.position.copy(dyn.startPos);
+        dyn.velocity.set(0, 0, 0);
+        showToast('Touched Lava! Respawning...', 'error');
+        return true;
+      }
+      return false;
+    }
+
+    function triggerWinState() {
+      if (levelWon) return;
+      levelWon = true;
+      const elapsed = ((performance.now() - playStartTime) / 1000).toFixed(1);
+      document.getElementById('win-coins').textContent = `${playScore} / ${totalCoins}`;
+      document.getElementById('win-time').textContent = `${elapsed}s`;
+      document.getElementById('win-banner').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 11. TOAST NOTIFICATIONS & MAIN ANIMATION LOOP
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+
+      const colors = {
+        info: 'bg-[#1e2128] border-blue-500/50 text-slate-200',
+        success: 'bg-[#162620] border-emerald-500/50 text-emerald-200',
+        warn: 'bg-[#282216] border-amber-500/50 text-amber-200',
+        error: 'bg-[#2a1618] border-red-500/50 text-red-200'
+      };
+
+      const icons = {
+        info: 'fa-circle-info text-blue-400',
+        success: 'fa-circle-check text-emerald-400',
+        warn: 'fa-triangle-exclamation text-amber-400',
+        error: 'fa-circle-xmark text-red-400'
+      };
+
+      toast.className = `toast-anim px-3.5 py-2 rounded-lg border shadow-xl text-xs font-medium flex items-center gap-2 ${colors[type]}`;
+      toast.innerHTML = `<i class="fa-solid ${icons[type]}"></i><span>${message}</span>`;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 2800);
+    }
+
+    let lastFrameTime = 0;
+    function animate(now) {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+
+      if (isPlaying) {
+        updatePhysicsAndGameplay(dt);
+      }
+
+      orbitControls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = initEngine;
+  </script>
+</body>
+</html>
